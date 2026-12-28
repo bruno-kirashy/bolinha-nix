@@ -16,35 +16,58 @@ using System.Speech.Synthesis;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 static class Programa
 {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr valor);
 
+    // --escondida        abre só no ícone perto do relógio (é assim que ela abre junto com o Windows)
     // --demo             mostra a bolinha com uma fala simulada, sem precisar de conversa
     // --registro <arq>   anota só números (volume e estado) para conferir a reação
     [STAThread]
     static void Main(string[] args)
     {
-        bool demo = false; string registro = null;
+        bool demo = false, escondida = false; string registro = null;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--demo") demo = true;
+            if (args[i] == "--escondida") escondida = true;
             if (args[i] == "--registro" && i + 1 < args.Length) registro = args[++i];
         }
         bool nova;
         using (new Mutex(true, demo ? "Nix.Bolinha.demo" : "Nix.Bolinha", out nova))
         {
-            if (!nova) return;   // já está aberta
+            var chamar = new EventWaitHandle(false, EventResetMode.AutoReset, demo ? "Nix.Bolinha.chamar.demo" : "Nix.Bolinha.chamar");
+            if (!nova) { if (!escondida) chamar.Set(); return; }   // já está aberta: pede para ela aparecer
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }
-            Application.Run(new Janela(demo, registro));
+            Application.Run(new Janela(demo, registro) { Escondida = escondida, Chamar = chamar });
         }
+    }
+}
+
+// Liga e desliga a abertura junto com o Windows, só para o usuário atual e só quando a pessoa escolhe no menu.
+// Aparece também no Gerenciador de Tarefas, em "Aplicativos de inicialização".
+static class ComWindows
+{
+    const string Lugar = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    static string Comando { get { return "\"" + Application.ExecutablePath + "\" --escondida"; } }
+
+    public static bool Ligado(string nome)
+    {
+        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Lugar))
+            return k != null && string.Equals(k.GetValue(nome) as string, Comando, StringComparison.OrdinalIgnoreCase);
+    }
+    public static void Mudar(string nome, bool ligar)
+    {
+        using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Lugar))
+            if (ligar) k.SetValue(nome, Comando); else k.DeleteValue(nome, false);
     }
 }
 
@@ -409,6 +432,7 @@ unsafe class Janela : Camada
     enum Botao { Nenhum = -1, Cadeado, Menor, Maior, Mover, Minimizar }
 
     readonly bool demo;
+    public bool Escondida; public EventWaitHandle Chamar;
     readonly Bola bola = new Bola();
     readonly Sombra sombra = new Sombra();
     readonly Suave suave = new Suave();
@@ -448,12 +472,19 @@ unsafe class Janela : Camada
         menu.MenuItems.Add(alternar);
         menu.MenuItems.Add(trancar);
         menu.MenuItems.Add(new MenuItem("Voltar ao tamanho normal", delegate { tamanhoAlvo = 1; Guardar(); }));
+        var comWindows = new MenuItem("Abrir junto com o Windows", delegate
+        {
+            try { ComWindows.Mudar("Nix", !ComWindows.Ligado("Nix")); }
+            catch (Exception) { MessageBox.Show("O Windows não deixou mudar essa opção.", "Nix"); }
+        });
+        if (!demo) menu.MenuItems.Add(comWindows);
         menu.MenuItems.Add("-");
         menu.MenuItems.Add(new MenuItem("Fechar a Nix", delegate { Close(); }));
         menu.Popup += delegate
         {
             alternar.Text = Visivel() ? "Minimizar" : "Mostrar agora";
             trancar.Text = trancada ? "Destrancar" : "Trancar";
+            comWindows.Checked = ComWindows.Ligado("Nix");
         };
         ContextMenu = menu;
         icone.Text = demo ? "Nix (demonstração)" : "Nix"; icone.ContextMenu = menu;
@@ -471,7 +502,7 @@ unsafe class Janela : Camada
         Medir(); centro = casa = DentroDaTela(centro);
         icone.Icon = CriarIcone(); icone.Visible = true;
         if (!demo) ouvinte.Iniciar();
-        if (ComAbertura) Abrir(true); else mostrarAte = 8;
+        if (Escondida) { } else if (ComAbertura) Abrir(true); else mostrarAte = 8;
         relogio.Interval = 15; relogio.Start();
     }
 
@@ -651,6 +682,8 @@ unsafe class Janela : Camada
             pedido = null; conversaAntes = conversa;
             if (conversa && presenca <= 0 && ComAbertura) Abrir(false);
         }
+        // Dois cliques no Nix.exe com ela já aberta: aparece e se apresenta de novo.
+        if (Chamar != null && Chamar.WaitOne(0) && abertura == null) { pedido = null; Abrir(true); }
         if (abertura != null)
         {
             abertura.Calada = conversa;

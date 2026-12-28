@@ -19,9 +19,11 @@ Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador
    nele, clique em "Mais informações" e depois em "Executar assim mesmo". Se preferir, crie o seu a partir do código (veja abaixo).
 4. Ela passeia pela tela, se apresenta e vai para o canto. Depois só aparece durante as conversas por voz.
 
-**Abrir junto com o Windows (opcional):** aperte `Windows + R`, digite `shell:startup`, dê Enter e coloque nessa pasta um atalho do `Nix.exe`.
+**Abrir junto com o Windows (recomendado):** botão direito na bolinha ou no ícone perto do relógio e marque "Abrir junto com o
+Windows". Ela inicia escondida no ícone, sem passear pela tela nem falar, e aparece quando você começa uma conversa por voz. Sem
+isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o arquivo de pasta, marque a opção de novo.
 
-**Desinstalar:** botão direito na bolinha, "Fechar a Nix", e apague a pasta (e o atalho, se você criou).
+**Desinstalar:** desmarque "Abrir junto com o Windows", escolha "Fechar a Nix" no mesmo menu e apague a pasta.
 
 ## Usar
 
@@ -34,7 +36,9 @@ Passe o mouse por cima da bolinha para ver os botões:
 | Setas | Muda de lugar. Arrastar a própria bolinha também. |
 | Seta para baixo | Minimiza: vira um ícone perto do relógio e volta com um clique, ou sozinha na próxima conversa. |
 
-O botão direito, na bolinha ou no ícone, abre o menu com "Fechar a Nix". Um clique durante a entrada pula a apresentação.
+O botão direito, na bolinha ou no ícone, abre o menu. "Fechar a Nix" desliga o programa de vez, e aí ela não percebe mais
+as conversas até ser aberta de novo; no dia a dia, prefira minimizar. Dois cliques no `Nix.exe` com ela já aberta fazem a bolinha
+aparecer e se apresentar de novo. Um clique durante a entrada pula a apresentação.
 
 ## Trocar o nome
 
@@ -63,7 +67,7 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
 5. Pergunte se ela quer que você se apresente com esse nome nas conversas. Se quiser, guarde essa preferência onde ela preferir
    (a memória ou o `CLAUDE.md` dela), com um texto como: "Me chamo <nome> para esta pessoa. Quando ela perguntar meu nome, respondo
    <nome>. Se ela perguntar que IA eu sou ou qual é o meu nome verdadeiro, respondo que sou o Claude, da Anthropic."
-6. Não configure a abertura junto com o Windows sem perguntar.
+6. Conte que existe a opção "Abrir junto com o Windows" no botão direito da bolinha e deixe a própria pessoa marcar, se quiser.
 
 ## Como funciona
 
