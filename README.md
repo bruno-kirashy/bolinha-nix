@@ -103,6 +103,14 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
 Baixe o repositório e abra o `compilar_nix.cmd`. Ele usa o compilador que já vem no Windows, sem instalar nada. Feche a Nix antes.
 `Nix.exe --demo` mostra uma fala simulada, para ver o movimento sem estar numa conversa.
 
+## Licença
+
+O código é aberto, com a [licença MIT](LICENSE): você pode usar, mudar e distribuir, mantendo o aviso com o crédito de
+[bruno-kirashy](https://github.com/bruno-kirashy).
+
+A licença não vale para a gravação `voz.wav`, que também vai dentro do `Nix.exe`: ela é a voz do app do Claude. Se for distribuir a sua
+própria versão, troque a gravação por outra.
+
 ---
 
 Projeto independente, sem ligação oficial com a Anthropic. Claude é uma marca da Anthropic.
