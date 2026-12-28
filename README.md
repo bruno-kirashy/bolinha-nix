@@ -17,7 +17,8 @@ Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador
    não deixa a Nix guardar o lugar e o tamanho dela.
 3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
    nele, clique em "Mais informações" e depois em "Executar assim mesmo". Se preferir, crie o seu a partir do código (veja abaixo).
-4. Ela passeia pela tela, se apresenta e vai para o alto, no centro. Depois só aparece durante as conversas por voz. Se você mudar o
+4. Na primeira vez, um guia rápido mostra o que ela faz. Depois do "Começar", ela passeia pela tela, se apresenta e vai para o alto,
+   no centro. Depois só aparece durante as conversas por voz. Se você mudar o
    lugar ou o tamanho, ela guarda o seu.
 
 **Abrir junto com o Windows (recomendado):** botão direito na bolinha ou no ícone perto do relógio e marque "Abrir junto com o
@@ -27,6 +28,8 @@ isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o a
 **Desinstalar:** desmarque "Abrir junto com o Windows", escolha "Fechar a Nix" no mesmo menu e apague a pasta.
 
 ## Usar
+
+![Duas telas do guia da primeira vez](imagens/guia.png)
 
 Passe o mouse por cima da bolinha para ver os botões:
 
@@ -46,6 +49,7 @@ No mesmo menu:
 - **Falar ao começar a chamada:** vem ligado. Pelas caixas de som, o microfone pode ouvir a apresentação e o Claude achar que foi
   você quem falou. Se isso incomodar, desmarque: a entrada continua, só com o texto. Com fone de ouvido, não deve acontecer.
 - **Voltar ao lugar e tamanho padrão:** no alto da tela, no centro.
+- **Como usar a Nix:** abre de novo o guia da primeira vez.
 
 ## Trocar o nome
 

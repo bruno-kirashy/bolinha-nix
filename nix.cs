@@ -21,24 +21,26 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 static class Programa
 {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr valor);
 
     // --escondida        abre só no ícone perto do relógio (é assim que ela abre junto com o Windows)
+    // --guia             mostra o guia da primeira vez
     // --demo             mostra a bolinha com uma fala simulada, sem precisar de conversa
     // --registro <arq>   anota só números (volume e estado) para conferir a reação
     [STAThread]
     static void Main(string[] args)
     {
-        bool demo = false, escondida = false; string registro = null;
+        bool demo = false, escondida = false, guia = false; string registro = null;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--demo") demo = true;
             if (args[i] == "--escondida") escondida = true;
+            if (args[i] == "--guia") guia = true;
             if (args[i] == "--registro" && i + 1 < args.Length) registro = args[++i];
         }
         bool nova;
@@ -47,7 +49,7 @@ static class Programa
             var chamar = new EventWaitHandle(false, EventResetMode.AutoReset, demo ? "Nix.Bolinha.chamar.demo" : "Nix.Bolinha.chamar");
             if (!nova) { if (!escondida) chamar.Set(); return; }   // já está aberta: pede para ela aparecer
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }
-            Application.Run(new Janela(demo, registro) { Escondida = escondida, Chamar = chamar });
+            Application.Run(new Janela(demo, registro) { Escondida = escondida, Chamar = chamar, ComGuia = guia });
         }
     }
 }
@@ -360,9 +362,13 @@ class Voz
         catch (Exception) { }   // computador sem voz instalada ou sem som: a entrada acontece em silêncio
     }
 
+    static System.Media.SoundPlayer tocando;
     public void Tocar()
     {
-        try { new System.Media.SoundPlayer(new MemoryStream(wav)).Play(); } catch (Exception) { }
+        // O Windows toca direto da memória: o som precisa ficar guardado e não mudar de lugar até acabar
+        // (blocos com mais de 85 mil bytes o .NET não move).
+        if (wav.Length < 100000) Array.Resize(ref wav, 100000);
+        try { tocando = new System.Media.SoundPlayer(new MemoryStream(wav)); tocando.Play(); } catch (Exception) { }
     }
     public float PicoEm(double t) { int i = (int)(t / Passo); return i >= 0 && i < picos.Length ? picos[i] : 0; }
 }
@@ -422,6 +428,48 @@ class Abertura
     }
 }
 
+enum Botao { Nenhum = -1, Cadeado, Menor, Maior, Mover, Minimizar }
+
+// Os desenhos dos botões, usados pela bolinha e pelo guia.
+static class Icones
+{
+    public static void Desenhar(Graphics g, Botao b, bool trancada, Pen l)
+    {
+        if (b == Botao.Menor || b == Botao.Maior)
+        {
+            g.DrawLine(l, -5.5f, 0, 5.5f, 0);
+            if (b == Botao.Maior) g.DrawLine(l, 0, -5.5f, 0, 5.5f);
+        }
+        else if (b == Botao.Cadeado)
+        {
+            using (var cheio = new SolidBrush(l.Color))
+            using (GraphicsPath corpo = Arredondado(new RectangleF(-6, -1, 12, 8.5f), 2)) g.FillPath(cheio, corpo);
+            float x = trancada ? -3.8f : 1.2f;   // aberto: a argola fica para o lado
+            g.DrawArc(l, x, -7.5f, 7.6f, 7.6f, 180, 180);
+            g.DrawLine(l, x, -3.7f, x, -1);
+            if (trancada) g.DrawLine(l, x + 7.6f, -3.7f, x + 7.6f, -1);
+        }
+        else if (b == Botao.Minimizar)
+        {
+            g.DrawLine(l, 0, -6.5f, 0, 2); g.DrawLines(l, new[] { new PointF(-3.8f, -1.6f), new PointF(0, 2.2f), new PointF(3.8f, -1.6f) });
+            g.DrawLine(l, -5.5f, 6, 5.5f, 6);
+        }
+        else
+        {
+            g.DrawLine(l, -7, 0, 7, 0); g.DrawLine(l, 0, -7, 0, 7);
+            for (int i = 0; i < 4; i++) { g.DrawLines(l, new[] { new PointF(-2.4f, -4.8f), new PointF(0, -7.2f), new PointF(2.4f, -4.8f) }); g.RotateTransform(90); }
+        }
+    }
+
+    public static GraphicsPath Arredondado(RectangleF r, float raio)
+    {
+        var g = new GraphicsPath(); float d = raio * 2;
+        g.AddArc(r.X, r.Y, d, d, 180, 90); g.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        g.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); g.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        g.CloseFigure(); return g;
+    }
+}
+
 unsafe class Janela : Camada
 {
     const float RaioBase = 75;               // bolinha de 150 pontos de largura no tamanho normal
@@ -431,10 +479,10 @@ unsafe class Janela : Camada
     const float AlturaPadrao = 133;
     const float MenorTamanho = .4f, MaiorTamanho = 2f;
     const int LadoBotao = 30;
-    enum Botao { Nenhum = -1, Cadeado, Menor, Maior, Mover, Minimizar }
 
     readonly bool demo;
-    public bool Escondida; public EventWaitHandle Chamar;
+    public bool Escondida, ComGuia; public EventWaitHandle Chamar;
+    Guia guia;
     readonly Bola bola = new Bola();
     readonly Sombra sombra = new Sombra();
     readonly Suave suave = new Suave();
@@ -449,7 +497,7 @@ unsafe class Janela : Camada
     Point centro, casa; float tamanho = TamanhoPadrao, tamanhoAlvo = TamanhoPadrao; bool trancada, falaNasChamadas = true;
 
     int lado; float dpi = 1;                 // lado do quadrado da bolinha
-    double ultimo, mostrarAte = -1, proximoRegistro, proximaFrente, mouseVistoEm = -100;
+    double ultimo, mostrarAte = -1, proximoRegistro, proximaFrente, mouseVistoEm = -100, descansarEm = double.MaxValue;
     bool? pedido;                            // o que a pessoa escolheu no menu, até a conversa mudar
     bool conversaAntes, naTela, arrastando, menuAberto;
     float presenca, barra;                   // 0 = sumida, 1 = inteira
@@ -474,13 +522,9 @@ unsafe class Janela : Camada
         menu.MenuItems.Add(alternar);
         menu.MenuItems.Add(trancar);
         menu.MenuItems.Add(new MenuItem("Voltar ao lugar e tamanho padrão", delegate { EncerrarAbertura(tempo.Elapsed.TotalSeconds); centro = casa = LugarPadrao(); tamanhoAlvo = TamanhoPadrao; Guardar(); }));
-        var comWindows = new MenuItem("Abrir junto com o Windows", delegate
-        {
-            try { ComWindows.Mudar("Nix", !ComWindows.Ligado("Nix")); }
-            catch (Exception) { MessageBox.Show("O Windows não deixou mudar essa opção.", "Nix"); }
-        });
+        var comWindows = new MenuItem("Abrir junto com o Windows", delegate { TrocarComWindows(); });
         var falar = new MenuItem("Falar ao começar a chamada", delegate { falaNasChamadas = !falaNasChamadas; Guardar(); });
-        if (!demo) { menu.MenuItems.Add(falar); menu.MenuItems.Add(comWindows); }
+        if (!demo) { menu.MenuItems.Add(falar); menu.MenuItems.Add(comWindows); menu.MenuItems.Add(new MenuItem("Como usar a Nix", delegate { AbrirGuia(false); })); }
         menu.MenuItems.Add("-");
         menu.MenuItems.Add(new MenuItem("Fechar a Nix", delegate { Close(); }));
         menu.Popup += delegate
@@ -505,11 +549,37 @@ unsafe class Janela : Camada
         Medir(); centro = casa = DentroDaTela(centro);
         icone.Icon = CriarIcone(); icone.Visible = true;
         if (!demo) ouvinte.Iniciar();
-        if (Escondida) Descansar(); else if (ComAbertura) Abrir(true); else mostrarAte = 8;
+        if (Escondida) Descansar();
+        else if (!demo && (ComGuia || !File.Exists(arquivoAjustes))) AbrirGuia(true);   // primeira vez
+        else if (ComAbertura) Abrir(true); else mostrarAte = 8;
         relogio.Interval = 15; relogio.Start();
     }
 
     // ---- entrada
+
+    // Na primeira vez, o guia vem antes; quando ele fecha, a bolinha faz a entrada.
+    void AbrirGuia(bool comEntrada)
+    {
+        if (guia != null) { guia.Activate(); return; }
+        EncerrarAbertura(tempo.Elapsed.TotalSeconds);
+        guia = new Guia(frase,
+            new Opcao { Nome = "Falar ao começar a chamada", Ligada = () => falaNasChamadas, Trocar = () => { falaNasChamadas = !falaNasChamadas; Guardar(); } },
+            new Opcao { Nome = "Abrir junto com o Windows", Ligada = () => comWindowsLigado, Trocar = TrocarComWindows }) { Icon = icone.Icon };
+        guia.FormClosed += delegate
+        {
+            guia = null; Guardar(); relogio.Interval = 15; descansarEm = tempo.Elapsed.TotalSeconds + 5;
+            if (comEntrada && !IsDisposed) Abrir(true);
+        };
+        guia.Show(); guia.Activate();
+    }
+
+    bool comWindowsLigado = ComWindows.Ligado("Nix");
+    void TrocarComWindows()
+    {
+        try { ComWindows.Mudar("Nix", !ComWindows.Ligado("Nix")); }
+        catch (Exception) { MessageBox.Show("O Windows não deixou mudar essa opção.", "Nix"); }
+        comWindowsLigado = ComWindows.Ligado("Nix");
+    }
 
     protected virtual bool ComAbertura { get { return true; } }
 
@@ -539,7 +609,7 @@ unsafe class Janela : Camada
         if (abertura == null) return;
         centro = casa; tamanho = tamanhoAlvo;
         if (abertura.ComFala) mostrarAte = agora + 8;   // fora de conversa, ainda fica uns segundos na tela
-        abertura = null; legenda = 0; Medir();
+        abertura = null; legenda = 0; Medir(); descansarEm = agora + 4;
         foreach (Gotinha g in rastro) g.Dispose();
         rastro.Clear(); caminho.Clear();
     }
@@ -574,7 +644,7 @@ unsafe class Janela : Camada
         {
             float w = larguraDaFrase;
             var b = new RectangleF((larg - w) / 2, Barra(0).Top, w, LadoB + 2 * dpi);
-            using (GraphicsPath f = Arredondado(b, b.Height / 2)) pincel.FillPath(fundo, f);
+            using (GraphicsPath f = Icones.Arredondado(b, b.Height / 2)) pincel.FillPath(fundo, f);
             pincel.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             pincel.DrawString(frase, fonte, tinta, b, meio);
         }
@@ -674,6 +744,7 @@ unsafe class Janela : Camada
 
     bool Visivel()
     {
+        if (guia != null) return false;   // a bolinha está no guia
         if (pedido.HasValue) return pedido.Value;
         return abertura != null || demo || ouvinte.Conversando || tempo.Elapsed.TotalSeconds < mostrarAte;
     }
@@ -694,14 +765,16 @@ unsafe class Janela : Camada
         double agora = tempo.Elapsed.TotalSeconds;
         float dt = (float)Math.Min(.1, agora - ultimo); ultimo = agora;
 
+        if (agora > descansarEm && abertura == null && suave.Nivel < .01f) { descansarEm = double.MaxValue; Descansar(); }   // solta a memória da voz
+
         bool conversa = ouvinte.Conversando;
         if (conversa != conversaAntes)
         {
             pedido = null; conversaAntes = conversa;
-            if (conversa && ouvinte.ChamadaNova() && ComAbertura) Abrir(true);
+            if (conversa && ouvinte.ChamadaNova() && ComAbertura && guia == null) Abrir(true);
         }
         // Dois cliques no Nix.exe com ela já aberta: aparece e se apresenta de novo.
-        if (Chamar != null && Chamar.WaitOne(0) && abertura == null) { pedido = null; Abrir(true); }
+        if (Chamar != null && Chamar.WaitOne(0) && abertura == null) { pedido = null; if (guia != null) guia.Activate(); else Abrir(true); }
         if (abertura != null)
         {
             abertura.Calada = conversa && !falaNasChamadas;
@@ -810,7 +883,7 @@ unsafe class Janela : Camada
     {
         RectangleF b = Barra(tranca);
         using (var fundo = new SolidBrush(Color.FromArgb((int)(220 * barra), 24, 22, 22)))
-        using (GraphicsPath f = Arredondado(b, b.Height / 2)) pincel.FillPath(fundo, f);
+        using (GraphicsPath f = Icones.Arredondado(b, b.Height / 2)) pincel.FillPath(fundo, f);
         for (int i = 0; i < Botoes; i++)
         {
             RectangleF q = LugarDoBotao(i);
@@ -824,47 +897,10 @@ unsafe class Janela : Camada
             GraphicsState antes = pincel.Save();
             pincel.TranslateTransform(q.X + q.Width / 2, q.Y + q.Height / 2); pincel.ScaleTransform(dpi, dpi);
             using (var lapis = new Pen(Color.FromArgb(noLimite ? a / 3 : a, 255, 255, 255), 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-                Simbolo(botao, lapis);
+                Icones.Desenhar(pincel, botao, trancada, lapis);
             pincel.Restore(antes);
         }
         pincel.Flush();
-    }
-
-    void Simbolo(Botao b, Pen l)
-    {
-        Graphics g = pincel;
-        if (b == Botao.Menor || b == Botao.Maior)
-        {
-            g.DrawLine(l, -5.5f, 0, 5.5f, 0);
-            if (b == Botao.Maior) g.DrawLine(l, 0, -5.5f, 0, 5.5f);
-        }
-        else if (b == Botao.Cadeado)
-        {
-            using (var cheio = new SolidBrush(l.Color))
-            using (GraphicsPath corpo = Arredondado(new RectangleF(-6, -1, 12, 8.5f), 2)) g.FillPath(cheio, corpo);
-            float x = trancada ? -3.8f : 1.2f;   // aberto: a argola fica para o lado
-            g.DrawArc(l, x, -7.5f, 7.6f, 7.6f, 180, 180);
-            g.DrawLine(l, x, -3.7f, x, -1);
-            if (trancada) g.DrawLine(l, x + 7.6f, -3.7f, x + 7.6f, -1);
-        }
-        else if (b == Botao.Minimizar)
-        {
-            g.DrawLine(l, 0, -6.5f, 0, 2); g.DrawLines(l, new[] { new PointF(-3.8f, -1.6f), new PointF(0, 2.2f), new PointF(3.8f, -1.6f) });
-            g.DrawLine(l, -5.5f, 6, 5.5f, 6);
-        }
-        else
-        {
-            g.DrawLine(l, -7, 0, 7, 0); g.DrawLine(l, 0, -7, 0, 7);
-            for (int i = 0; i < 4; i++) { g.DrawLines(l, new[] { new PointF(-2.4f, -4.8f), new PointF(0, -7.2f), new PointF(2.4f, -4.8f) }); g.RotateTransform(90); }
-        }
-    }
-
-    static GraphicsPath Arredondado(RectangleF r, float raio)
-    {
-        var g = new GraphicsPath(); float d = raio * 2;
-        g.AddArc(r.X, r.Y, d, d, 180, 90); g.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        g.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); g.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        g.CloseFigure(); return g;
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -922,6 +958,7 @@ unsafe class Janela : Camada
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         relogio.Stop(); ouvinte.Parar(); icone.Visible = false; icone.Dispose();
+        if (guia != null) guia.Dispose();
         sombra.Dispose(); foreach (Gotinha g in rastro) g.Dispose();
         if (registro != null) registro.Dispose();
         base.OnFormClosed(e);
