@@ -1,6 +1,6 @@
 // Nix: a bolinha que reage à voz da assistente no app do Claude.
 // Só lê o medidor de volume que o próprio Windows mantém para cada programa.
-// Não captura, não grava, não transcreve e não envia áudio. Não usa internet nem IA.
+// Não captura, não grava, não transcreve e não envia áudio. Não usa IA, e só usa a internet quando a pessoa clica em "Verificar atualizações" (atualizar.cs).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 static class Programa
 {
@@ -30,6 +30,7 @@ static class Programa
 
     // --escondida        abre só no ícone perto do relógio (é assim que ela abre junto com o Windows)
     // --guia             mostra o guia da primeira vez
+    // --atualizada <nº>  abre depois de uma atualização, quando a versão antiga terminar de fechar
     // --demo             mostra a bolinha com uma fala simulada, sem precisar de conversa
     // --registro <arq>   anota só números (volume e estado) para conferir a reação
     [STAThread]
@@ -41,6 +42,7 @@ static class Programa
             if (args[i] == "--demo") demo = true;
             if (args[i] == "--escondida") escondida = true;
             if (args[i] == "--guia") guia = true;
+            if (args[i] == "--atualizada" && i + 1 < args.Length) Atualizador.EsperarFechar(args[++i]);
             if (args[i] == "--registro" && i + 1 < args.Length) registro = args[++i];
         }
         bool nova;
@@ -48,6 +50,7 @@ static class Programa
         {
             var chamar = new EventWaitHandle(false, EventResetMode.AutoReset, demo ? "Nix.Bolinha.chamar.demo" : "Nix.Bolinha.chamar");
             if (!nova) { if (!escondida) chamar.Set(); return; }   // já está aberta: pede para ela aparecer
+            if (!demo) Atualizador.Limpar();
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }
             Application.Run(new Janela(demo, registro) { Escondida = escondida, Chamar = chamar, ComGuia = guia });
         }
@@ -323,23 +326,25 @@ unsafe class Gotinha : Camada
 class Voz
 {
     const double Passo = .015;
-    readonly string fala;
+    readonly string fala; readonly bool natural;   // natural: a gravação que vem no programa; senão, a voz do Windows
     volatile bool pronta; byte[] wav; float[] picos;
     public bool Pronta { get { return pronta; } }
     public double Duracao { get; private set; }
 
-    public Voz(string fala) { this.fala = fala; }
+    public Voz(string fala, bool natural) { this.fala = fala; this.natural = natural; }
 
-    public void Preparar()
+    public void Preparar(bool tocar = false)
     {
-        new Thread(Gerar) { IsBackground = true, Name = "voz" }.Start();
+        new Thread(() => { Gerar(); if (tocar && pronta) Tocar(); }) { IsBackground = true, Name = "voz" }.Start();
     }
 
     void Gerar()
     {
         try
         {
-            using (var s = new SpeechSynthesizer())
+            if (natural)
+                using (Stream g = typeof(Voz).Assembly.GetManifestResourceStream("voz.wav")) { wav = new byte[g.Length]; g.Read(wav, 0, wav.Length); }
+            else using (var s = new SpeechSynthesizer())
             using (var m = new MemoryStream())
             {
                 s.SelectVoiceByHints(VoiceGender.Female, VoiceAge.Adult, 0, new CultureInfo("pt-BR"));
@@ -494,7 +499,7 @@ unsafe class Janela : Camada
     readonly StreamWriter registro;
 
     // Ajustes guardados: o centro da bolinha na tela, o tamanho e o cadeado
-    Point centro, casa; float tamanho = TamanhoPadrao, tamanhoAlvo = TamanhoPadrao; bool trancada, falaNasChamadas = true;
+    Point centro, casa; float tamanho = TamanhoPadrao, tamanhoAlvo = TamanhoPadrao; bool trancada, comVoz, vozNatural = true;   // vem muda: pelas caixas de som, o microfone ouve a apresentação
 
     int lado; float dpi = 1;                 // lado do quadrado da bolinha
     double ultimo, mostrarAte = -1, proximoRegistro, proximaFrente, mouseVistoEm = -100, descansarEm = double.MaxValue;
@@ -506,7 +511,9 @@ unsafe class Janela : Camada
 
     // A apresentação pode ser trocada em apresentacao.txt: na 1ª linha, a frase que aparece na tela;
     // na 2ª (se precisar), a mesma frase escrita do jeito que se fala, para a voz pronunciar certo.
-    string frase = "Oi, eu sou a Nix", fala = "Oi! Eu sou a Nics.";
+    // A voz gravada só diz "Oi, eu sou a Nix": com outra frase, quem fala é a voz do Windows.
+    const string FrasePadrao = "Oi, eu sou a Nix";
+    string frase = FrasePadrao, fala = "Oi! Eu sou a Nics.";
     Abertura abertura; float legenda, larguraDaFrase;
     readonly List<Gotinha> rastro = new List<Gotinha>();
     readonly List<KeyValuePair<double, PointF>> caminho = new List<KeyValuePair<double, PointF>>();
@@ -523,15 +530,18 @@ unsafe class Janela : Camada
         menu.MenuItems.Add(trancar);
         menu.MenuItems.Add(new MenuItem("Voltar ao lugar e tamanho padrão", delegate { EncerrarAbertura(tempo.Elapsed.TotalSeconds); centro = casa = LugarPadrao(); tamanhoAlvo = TamanhoPadrao; Guardar(); }));
         var comWindows = new MenuItem("Abrir junto com o Windows", delegate { TrocarComWindows(); });
-        var falar = new MenuItem("Falar ao começar a chamada", delegate { falaNasChamadas = !falaNasChamadas; Guardar(); });
-        if (!demo) { menu.MenuItems.Add(falar); menu.MenuItems.Add(comWindows); menu.MenuItems.Add(new MenuItem("Como usar a Nix", delegate { AbrirGuia(false); })); }
+        var falar = new MenuItem("Falar na apresentação (pode dar retorno na caixa de som)", delegate { comVoz = !comVoz; Guardar(); });
+        var natural = new MenuItem("Usar a voz natural", delegate { TrocarVoz(); });
+        if (!demo) { menu.MenuItems.Add(falar); menu.MenuItems.Add(natural); menu.MenuItems.Add(comWindows); menu.MenuItems.Add(new MenuItem("Como usar a Nix", delegate { AbrirGuia(false); })); }
+        if (!demo) { verificar = new MenuItem("Verificar atualizações", delegate { VerificarAtualizacao(); }); menu.MenuItems.Add(verificar); }
         menu.MenuItems.Add("-");
         menu.MenuItems.Add(new MenuItem("Fechar a Nix", delegate { Close(); }));
         menu.Popup += delegate
         {
             alternar.Text = Visivel() ? "Minimizar" : "Mostrar agora";
             trancar.Text = trancada ? "Destrancar" : "Trancar";
-            falar.Checked = falaNasChamadas;
+            falar.Checked = comVoz;
+            natural.Checked = UsaNatural; natural.Enabled = frase == FrasePadrao;
             comWindows.Checked = ComWindows.Ligado("Nix");
         };
         ContextMenu = menu;
@@ -563,7 +573,8 @@ unsafe class Janela : Camada
         if (guia != null) { guia.Activate(); return; }
         EncerrarAbertura(tempo.Elapsed.TotalSeconds);
         guia = new Guia(frase,
-            new Opcao { Nome = "Falar ao começar a chamada", Ligada = () => falaNasChamadas, Trocar = () => { falaNasChamadas = !falaNasChamadas; Guardar(); } },
+            new Opcao { Nome = "Falar na apresentação", Ligada = () => comVoz, Trocar = () => { comVoz = !comVoz; Guardar(); } },
+            frase == FrasePadrao ? new Opcao { Nome = "Voz natural", Ligada = () => vozNatural, Trocar = TrocarVoz } : null,
             new Opcao { Nome = "Abrir junto com o Windows", Ligada = () => comWindowsLigado, Trocar = TrocarComWindows }) { Icon = icone.Icon };
         guia.FormClosed += delegate
         {
@@ -571,6 +582,13 @@ unsafe class Janela : Camada
             if (comEntrada && !IsDisposed) Abrir(true);
         };
         guia.Show(); guia.Activate();
+    }
+
+    bool UsaNatural { get { return vozNatural && frase == FrasePadrao; } }
+    void TrocarVoz()
+    {
+        vozNatural = !vozNatural; Guardar();
+        new Voz(fala, UsaNatural).Preparar(true);   // toca uma vez, para a pessoa ouvir o que escolheu
     }
 
     bool comWindowsLigado = ComWindows.Ligado("Nix");
@@ -581,10 +599,46 @@ unsafe class Janela : Camada
         comWindowsLigado = ComWindows.Ligado("Nix");
     }
 
+    // ---- atualização
+
+    MenuItem verificar;
+    void VerificarAtualizacao()
+    {
+        Ocupada("Procurando atualização...");
+        EmSegundoPlano(Atualizador.Procurar, v =>
+        {
+            Ocupada(null);
+            if (v.Numero <= Atualizador.Atual) { Avisar("Você já está com a versão mais nova da Nix (" + Atualizador.Atual + ")."); return; }
+            if (!Perguntar("Saiu a versão " + v.Numero + " da Nix. A sua é a " + Atualizador.Atual + ".\n\nAtualizar agora? Ela fecha e abre de novo sozinha, com as suas escolhas guardadas.")) return;
+            Ocupada("Atualizando...");
+            EmSegundoPlano(() => { Atualizador.Trocar(v); return v; }, pronta => { Guardar(); Atualizador.AbrirNova(); Close(); });
+        });
+    }
+    void Ocupada(string texto) { verificar.Enabled = texto == null; verificar.Text = texto ?? "Verificar atualizações"; }
+
+    void EmSegundoPlano(Func<VersaoNova> trabalho, Action<VersaoNova> depois)
+    {
+        new Thread(() =>
+        {
+            VersaoNova v = null; Exception erro = null;
+            try { v = trabalho(); } catch (Exception e) { erro = e; }
+            try
+            {
+                BeginInvoke((Action)delegate
+                {
+                    if (erro == null) { depois(v); return; }
+                    Ocupada(null);
+                    if (Perguntar("Não consegui atualizar. A sua Nix continua como estava.\n\n" + erro.Message + "\n\nAbrir a página para baixar à mão?")) Process.Start(Atualizador.Versoes + "/latest");
+                });
+            }
+            catch (InvalidOperationException) { }   // a Nix foi fechada no meio
+        }) { IsBackground = true, Name = "atualizar" }.Start();
+    }
+    protected virtual void Avisar(string s) { using (var f = new Form { TopMost = true }) MessageBox.Show(f, s, "Nix", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+    protected virtual bool Perguntar(string s) { using (var f = new Form { TopMost = true }) return MessageBox.Show(f, s, "Nix", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes; }
+
     protected virtual bool ComAbertura { get { return true; } }
 
-    // Ao abrir o programa e em cada chamada nova. A voz nas chamadas pode ser desligada no menu, porque o microfone
-    // também a ouve quando o som sai pelas caixas.
     // Ao se esconder, devolve ao Windows a memória que só servia para desenhar e falar.
     static void Descansar()
     {
@@ -593,11 +647,12 @@ unsafe class Janela : Camada
     }
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);
 
+    // Ao abrir o programa e em cada chamada nova. Sem "Falar na apresentação" ligado, aparece só o texto.
     void Abrir(bool falando)
     {
         if (abertura != null) return;
         Voz voz = null;
-        if (falando) { voz = new Voz(fala); voz.Preparar(); }
+        if (falando) { voz = new Voz(fala, UsaNatural); voz.Preparar(); }
         using (var fonte = new Font("Segoe UI", 20 * dpi, FontStyle.Bold, GraphicsUnit.Pixel))
             larguraDaFrase = pincel.MeasureString(frase, fonte).Width + 22 * dpi;
         abertura = new Abertura(Screen.FromPoint(centro).Bounds, centro, tamanhoAlvo, voz);
@@ -666,7 +721,9 @@ unsafe class Janela : Camada
             string[] v = File.ReadAllText(arquivoAjustes).Split(';');
             var c = new Point(int.Parse(v[0]), int.Parse(v[1]));
             float t = float.Parse(v[2], CultureInfo.InvariantCulture);
-    trancada = v[3].Trim() == "1"; tranca = trancada ? 1 : 0; centro = c; falaNasChamadas = v.Length < 5 || v[4].Trim() != "0";
+            trancada = v[3].Trim() == "1"; tranca = trancada ? 1 : 0; centro = c; 
+            // Até a 1.2 eram cinco campos e a voz vinha ligada sem a pessoa escolher: esses ajustes também começam mudos.
+            comVoz = v.Length > 5 && v[4].Trim() == "1"; vozNatural = v.Length < 6 || v[5].Trim() != "0";
             tamanho = tamanhoAlvo = Math.Max(MenorTamanho, Math.Min(MaiorTamanho, t));
         }
         catch (Exception) { }   // primeira vez ou arquivo estragado: fica no lugar e no tamanho padrão
@@ -686,7 +743,7 @@ unsafe class Janela : Camada
 
     void Guardar()
     {
-        try { File.WriteAllText(arquivoAjustes, string.Format(CultureInfo.InvariantCulture, "{0};{1};{2:0.000};{3};{4}", casa.X, casa.Y, tamanhoAlvo, trancada ? 1 : 0, falaNasChamadas ? 1 : 0)); }
+        try { File.WriteAllText(arquivoAjustes, string.Format(CultureInfo.InvariantCulture, "{0};{1};{2:0.000};{3};{4};{5}", casa.X, casa.Y, tamanhoAlvo, trancada ? 1 : 0, comVoz ? 1 : 0, vozNatural ? 1 : 0)); }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -777,7 +834,7 @@ unsafe class Janela : Camada
         if (Chamar != null && Chamar.WaitOne(0) && abertura == null) { pedido = null; if (guia != null) guia.Activate(); else Abrir(true); }
         if (abertura != null)
         {
-            abertura.Calada = conversa && !falaNasChamadas;
+            abertura.Calada = !comVoz;
             abertura.Passo(agora);
             if (abertura.Acabou) EncerrarAbertura(agora);
             else { centro = Point.Round(abertura.Onde); tamanho = abertura.Tamanho; }

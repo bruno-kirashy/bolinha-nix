@@ -18,7 +18,7 @@ class Opcao
 
 unsafe class Guia : Form
 {
-    class Pagina { public string Titulo, Texto; public Opcao Opcao; }
+    class Pagina { public string Titulo, Texto, Nota; public Opcao[] Opcoes; }
 
     // O que a bolinha está fazendo numa página
     struct Cena
@@ -44,28 +44,29 @@ unsafe class Guia : Form
     readonly Timer relogio = new Timer { Interval = 15 };
     readonly System.Diagnostics.Stopwatch tempo = System.Diagnostics.Stopwatch.StartNew();
     float dpi = 1, posicao; int atual; double ultimo, trocouEm;
-    Bitmap folha; Font fTitulo, fTexto, fMenor, fLegenda;
+    Bitmap folha; Font fTitulo, fTexto, fMenor, fLegenda, fNota;
     Point mouse = new Point(-1, -1), pega; bool arrastando;
 
-    public Guia(string frase, Opcao falar, Opcao comWindows)
+    public Guia(string frase, Opcao falar, Opcao natural, Opcao comWindows)
     {
         this.frase = frase;
         Text = "Nix: como usar"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None; BackColor = Fundo; TopMost = true; KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
-        Por(frase, "Eu apareço quando você conversa por voz com o Claude no computador e me mexo conforme ele fala.", null);
-        Por("Só nas conversas", "Apareço quando a chamada começa e sumo quando ela termina. No resto do tempo, espero no ícone perto do relógio.", null);
-        Por("Passe o mouse em mim", "Aparecem os botões: cadeado, diminuir, aumentar, mudar de lugar e minimizar. Para ver mais opções, clique com o botão direito.", null);
-        Por("Do seu tamanho, no seu lugar", "Me arraste para onde quiser e use a rodinha do mouse para mudar o tamanho. Eu guardo a sua escolha.", null);
-        Por("Trave com o cadeado", "Assim eu não saio do lugar nem mudo de tamanho sem querer. Continuo reagindo à voz do mesmo jeito.", null);
-        Por("Com voz ou sem voz", "Eu me apresento no começo de cada chamada. Se preferir só o texto, desligue aqui. Dá para mudar depois, no botão direito.", falar);
+        Por(frase, "Eu apareço quando você conversa por voz com o Claude no computador e me mexo conforme ele fala.");
+        Por("Só nas conversas", "Apareço quando a chamada começa e sumo quando ela termina. No resto do tempo, espero no ícone perto do relógio.");
+        Por("Passe o mouse em mim", "Aparecem os botões: cadeado, diminuir, aumentar, mudar de lugar e minimizar. Para ver mais opções, clique com o botão direito.");
+        Por("Do seu tamanho, no seu lugar", "Me arraste para onde quiser e use a rodinha do mouse para mudar o tamanho. Eu guardo a sua escolha.");
+        Por("Trave com o cadeado", "Assim eu não saio do lugar nem mudo de tamanho sem querer. Continuo reagindo à voz do mesmo jeito.");
+        Por("Com voz ou sem voz", "Eu me apresento no começo de cada chamada, só com o texto. Se quiser me ouvir, ligue a voz. Dá para mudar no botão direito.", falar, natural);
+        paginas[paginas.Count - 1].Nota = "A voz pode dar retorno na caixa de som: o microfone ouve, e o Claude acha que é você. Com fone, não.";
         Por("Sempre por perto", "Ligue para eu abrir junto com o Windows, sem aparecer na tela. Sem isso, me abra depois de ligar o computador.", comWindows);
-        Por("Seu áudio fica com você", "Não gravo, não envio áudio e não gasto tokens: só leio o volume do app do Claude. Para rever este guia, use o botão direito.", null);
+        Por("Seu áudio fica com você", "Não gravo, não envio áudio e não gasto tokens: só leio o volume do app do Claude. Para rever este guia, use o botão direito.");
         relogio.Tick += delegate { Quadro(); };
     }
 
-    void Por(string titulo, string texto, Opcao opcao) { paginas.Add(new Pagina { Titulo = titulo, Texto = texto, Opcao = opcao }); }
+    void Por(string titulo, string texto, params Opcao[] opcoes) { paginas.Add(new Pagina { Titulo = titulo, Texto = texto, Opcoes = Array.FindAll(opcoes, o => o != null) }); }
 
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ClassStyle |= 0x20000; return p; } }   // sombra do Windows
 
@@ -79,7 +80,7 @@ unsafe class Guia : Form
         int redonda = 2; DwmSetWindowAttribute(Handle, 33, ref redonda, 4);   // cantos redondos no Windows 11
         int n = 2 * (int)Math.Ceiling(RaioBola * dpi * 1.75f);
         folha = new Bitmap(n, n, PixelFormat.Format32bppPArgb);
-        fTitulo = Fonte("Segoe UI Semibold", 25); fTexto = Fonte("Segoe UI", 15.5f); fMenor = Fonte("Segoe UI", 14); fLegenda = Fonte("Segoe UI Semibold", 14.5f);
+        fTitulo = Fonte("Segoe UI Semibold", 25); fTexto = Fonte("Segoe UI", 15.5f); fMenor = Fonte("Segoe UI", 14); fNota = Fonte("Segoe UI", 12); fLegenda = Fonte("Segoe UI Semibold", 14.5f);
         relogio.Start();
     }
 
@@ -89,7 +90,15 @@ unsafe class Guia : Form
 
     static RectangleF Seta(int lado) { return new RectangleF(lado < 0 ? 24 : Larg - 24 - 44, BolaY - 22, 44, 44); }
     RectangleF Ponto(int i) { return new RectangleF(Larg / 2 + (i - (paginas.Count - 1) / 2f) * 20 - 10, 454, 20, 20); }
-    static readonly RectangleF Pular = new RectangleF(Larg - 84, 14, 68, 30), Chave = new RectangleF(Larg / 2 - 160, 399, 320, 40), Comecar = new RectangleF(Larg / 2 - 75, 396, 150, 42);
+    // As chaves de uma página ficam lado a lado
+    static RectangleF Chave(int i, int quantas) { float w = quantas == 1 ? 320 : 250; return new RectangleF(Larg / 2 + (i - quantas / 2f) * w + (quantas > 1 ? 24 : 0), 389, w, 40); }
+    Opcao OpcaoEm(PointF m)
+    {
+        Opcao[] o = paginas[atual].Opcoes;
+        for (int i = 0; i < o.Length; i++) if (Chave(i, o.Length).Contains(m)) return o[i];
+        return null;
+    }
+    static readonly RectangleF Pular = new RectangleF(Larg - 84, 14, 68, 30), Comecar = new RectangleF(Larg / 2 - 75, 396, 150, 42);
     bool Ultima { get { return atual == paginas.Count - 1; } }
 
     // ---- animação
@@ -108,7 +117,7 @@ unsafe class Guia : Form
             case 2: c.Barra = 1; c.Aceso = (int)(t / .9) % 5; break;
             case 3: c.X = 120 * (float)Math.Sin(t * 1.1); c.Escala = 1 + .3f * (float)Math.Sin(t * .75); break;
             case 4: double u = t % 4.6; c.Barra = 1; c.Tranca = Macio((u - 1.2) / .4) * (1 - Macio((u - 4.1) / .4)); c.Pico = fala * .8f; c.Aceso = u > .8 && u < 1.3 ? 0 : -1; break;
-            case 5: c.Legenda = 1; c.Pico = paginas[5].Opcao.Ligada() ? fala : 0; break;
+            case 5: c.Legenda = 1; c.Pico = paginas[5].Opcoes[0].Ligada() ? fala : 0; break;
             case 6: c.Escala = .9f; break;
             default: c.Pico = fala; break;
         }
@@ -121,10 +130,10 @@ unsafe class Guia : Form
         posicao += (atual - posicao) * (1 - (float)Math.Exp(-dt / .11f));
         if (Math.Abs(atual - posicao) < .002f) posicao = atual;
         foreach (Pagina p in paginas)
-            if (p.Opcao != null)
+            foreach (Opcao o in p.Opcoes)
             {
-                float alvo = p.Opcao.Ligada() ? 1 : 0;
-                p.Opcao.Posicao = p.Opcao.Posicao < 0 ? alvo : p.Opcao.Posicao + (alvo - p.Opcao.Posicao) * (1 - (float)Math.Exp(-dt / .07f));
+                float alvo = o.Ligada() ? 1 : 0;
+                o.Posicao = o.Posicao < 0 ? alvo : o.Posicao + (alvo - o.Posicao) * (1 - (float)Math.Exp(-dt / .07f));
             }
         cena = Cena.Misturar(CenaDa((int)posicao, agora - trocouEm), CenaDa(Math.Min(paginas.Count - 1, (int)posicao + 1), agora - trocouEm), posicao - (int)posicao);
         suave.Passo(cena.Pico, dt);
@@ -168,7 +177,9 @@ unsafe class Guia : Form
                     g.DrawString(paginas[i].Titulo, fTitulo, b, Px(new RectangleF(x - 280, 292, 560, 38)), meio);
                 using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Apagado)))
                     g.DrawString(paginas[i].Texto, fTexto, b, Px(new RectangleF(x - 245, 335, 490, 70)), meio);
-                if (paginas[i].Opcao != null) DesenharChave(g, paginas[i].Opcao, x, a);
+                int quantas = paginas[i].Opcoes.Length;
+                for (int k = 0; k < quantas; k++) { RectangleF c = Chave(k, quantas); DesenharChave(g, paginas[i].Opcoes[k], x - Larg / 2 + c.X + c.Width / 2, a); }
+                if (paginas[i].Nota != null) Centro(g, paginas[i].Nota, fNota, Color.FromArgb((int)(255 * a), 142, 142, 150), new RectangleF(x - 300, 430, 600, 20));
                 if (i == paginas.Count - 1) DesenharComecar(g, x, a);
             }
 
@@ -214,7 +225,7 @@ unsafe class Guia : Form
 
     void DesenharChave(Graphics g, Opcao o, float centro, float a)
     {
-        float w = g.MeasureString(o.Nome, fMenor).Width / dpi, x = centro - (w + 12 + 42) / 2, y = Chave.Y + 8, k = Math.Max(0, o.Posicao);
+        float w = g.MeasureString(o.Nome, fMenor).Width / dpi, x = centro - (w + 12 + 42) / 2, y = Chave(0, 1).Y + 8, k = Math.Max(0, o.Posicao);
         using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Claro))) g.DrawString(o.Nome, fMenor, b, Px(new RectangleF(x, y + 2, w + 8, 24)));
         var c = new RectangleF(x + w + 12, y, 42, 24);
         using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.FromArgb(72, 72, 78), Laranja, k)))) using (var f = Icones.Arredondado(Px(c), 12 * dpi)) g.FillPath(b, f);
@@ -251,7 +262,7 @@ unsafe class Guia : Form
     bool Clicavel(PointF m)
     {
         if ((atual > 0 && Seta(-1).Contains(m)) || (!Ultima && (Seta(1).Contains(m) || Pular.Contains(m)))) return true;
-        if ((Ultima && Comecar.Contains(m)) || (paginas[atual].Opcao != null && Chave.Contains(m))) return true;
+        if ((Ultima && Comecar.Contains(m)) || OpcaoEm(m) != null) return true;
         for (int i = 0; i < paginas.Count; i++) if (Ponto(i).Contains(m)) return true;
         return false;
     }
@@ -264,7 +275,7 @@ unsafe class Guia : Form
         else if (!Ultima && Seta(1).Contains(m)) Ir(atual + 1);
         else if (!Ultima && Pular.Contains(m)) Close();
         else if (Ultima && Comecar.Contains(m)) Close();
-        else if (paginas[atual].Opcao != null && Chave.Contains(m)) paginas[atual].Opcao.Trocar();
+        else if (OpcaoEm(m) != null) OpcaoEm(m).Trocar();
         else
         {
             for (int i = 0; i < paginas.Count; i++) if (Ponto(i).Contains(m)) { Ir(i); return; }
@@ -286,7 +297,7 @@ unsafe class Guia : Form
     {
         if (k == Keys.Right || k == Keys.PageDown) Ir(atual + 1);
         else if (k == Keys.Left || k == Keys.PageUp) Ir(atual - 1);
-        else if (k == Keys.Space && paginas[atual].Opcao != null) paginas[atual].Opcao.Trocar();
+        else if (k == Keys.Space && paginas[atual].Opcoes.Length > 0) paginas[atual].Opcoes[0].Trocar();
         else if (k == Keys.Enter) { if (Ultima) Close(); else Ir(atual + 1); }
         else if (k == Keys.Escape) Close();
         else return base.ProcessCmdKey(ref msg, k);
@@ -298,7 +309,7 @@ unsafe class Guia : Form
         if (tudo)
         {
             relogio.Dispose();
-            foreach (IDisposable d in new IDisposable[] { folha, fTitulo, fTexto, fMenor, fLegenda }) if (d != null) d.Dispose();
+            foreach (IDisposable d in new IDisposable[] { folha, fTitulo, fTexto, fMenor, fLegenda, fNota }) if (d != null) d.Dispose();
             folha = null;
         }
         base.Dispose(tudo);

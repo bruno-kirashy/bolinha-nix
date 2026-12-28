@@ -5,8 +5,8 @@ Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido
 
 ![A bolinha com os botões, em fundo claro e escuro](imagens/nix.png)
 
-**Não gasta tokens.** O programa não usa IA nem internet. Ele só lê o medidor de volume que o Windows já mantém para o app do
-Claude: não grava, não transcreve e não envia áudio.
+**Não gasta tokens.** O programa não usa IA. Ele só lê o medidor de volume que o Windows já mantém para o app do Claude: não grava,
+não transcreve e não envia áudio. Só usa a internet quando você clica em "Verificar atualizações".
 
 ## Instalar
 
@@ -27,6 +27,10 @@ isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o a
 
 **Desinstalar:** desmarque "Abrir junto com o Windows", escolha "Fechar a Nix" no mesmo menu e apague a pasta.
 
+**Atualizar:** botão direito, "Verificar atualizações". Se houver versão nova, ela pergunta, baixa, confere se o arquivo chegou inteiro
+e abre de novo sozinha, com as suas escolhas guardadas. Se a sua versão for a 1.2.0 ou anterior, troque o arquivo à mão desta vez:
+feche a Nix, substitua o `Nix.exe` pelo novo e abra.
+
 ## Usar
 
 ![Duas telas do guia da primeira vez](imagens/guia.png)
@@ -46,10 +50,12 @@ aparecer e se apresentar de novo. Um clique durante a entrada pula a apresentaç
 
 No mesmo menu:
 
-- **Falar ao começar a chamada:** vem ligado. Pelas caixas de som, o microfone pode ouvir a apresentação e o Claude achar que foi
-  você quem falou. Se isso incomodar, desmarque: a entrada continua, só com o texto. Com fone de ouvido, não deve acontecer.
+- **Falar na apresentação:** vem desligado, e aí aparece só o texto. A voz pode dar retorno na caixa de som: o microfone ouve a
+  apresentação e o Claude acha que foi você quem falou. Com fone de ouvido, isso não deve acontecer.
+- **Usar a voz natural:** fala com a gravação que vem no programa. Desligada, fala a voz em português do Windows.
 - **Voltar ao lugar e tamanho padrão:** no alto da tela, no centro.
 - **Como usar a Nix:** abre de novo o guia da primeira vez.
+- **Verificar atualizações:** procura uma versão nova nesta página do GitHub.
 
 ## Trocar o nome
 
@@ -61,7 +67,8 @@ Oi! Eu sou a Nics.
 ```
 
 A primeira linha é o texto que aparece na tela. A segunda é opcional: a mesma frase escrita do jeito que se fala, para a voz
-pronunciar certo. A fala usa a voz em português do próprio Windows; sem ela, aparece só o texto.
+pronunciar certo. A voz natural é uma gravação que só diz "Oi, eu sou a Nix"; com outra frase, fala a voz em português do próprio
+Windows. Sem ela, aparece só o texto.
 
 ## Instalar com a ajuda do Claude
 
