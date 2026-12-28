@@ -1,0 +1,85 @@
+# Nix, a bolinha que reage à voz do Claude
+
+Uma bolinha laranja que fica por cima da tela e ganha vida quando o Claude fala com você por voz, no app do Claude para
+Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido de uma luminária e, no silêncio, ela só respira.
+
+![A bolinha com os botões, em fundo claro e escuro](imagens/nix.png)
+
+**Não gasta tokens.** O programa não usa IA nem internet. Ele só lê o medidor de volume que o Windows já mantém para o app do
+Claude: não grava, não transcreve e não envia áudio.
+
+## Instalar
+
+Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador não funciona.
+
+1. Baixe o `Nix.exe` na página de [versões](../../releases/latest).
+2. Crie uma pasta só para ele, por exemplo `Documentos\Nix`, e coloque o arquivo lá. Evite `Arquivos de Programas`: ali o Windows
+   não deixa a Nix guardar o lugar e o tamanho dela.
+3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
+   nele, clique em "Mais informações" e depois em "Executar assim mesmo". Se preferir, crie o seu a partir do código (veja abaixo).
+4. Ela passeia pela tela, se apresenta e vai para o canto. Depois só aparece durante as conversas por voz.
+
+**Abrir junto com o Windows (opcional):** aperte `Windows + R`, digite `shell:startup`, dê Enter e coloque nessa pasta um atalho do `Nix.exe`.
+
+**Desinstalar:** botão direito na bolinha, "Fechar a Nix", e apague a pasta (e o atalho, se você criou).
+
+## Usar
+
+Passe o mouse por cima da bolinha para ver os botões:
+
+| Botão | O que faz |
+|---|---|
+| Cadeado | Tranca: ela não sai do lugar nem muda de tamanho sem querer. Continua reagindo à voz. |
+| − e + | Diminui e aumenta. A rodinha do mouse em cima dela também. |
+| Setas | Muda de lugar. Arrastar a própria bolinha também. |
+| Seta para baixo | Minimiza: vira um ícone perto do relógio e volta com um clique, ou sozinha na próxima conversa. |
+
+O botão direito, na bolinha ou no ícone, abre o menu com "Fechar a Nix". Um clique durante a entrada pula a apresentação.
+
+## Trocar o nome
+
+Na mesma pasta do `Nix.exe`, crie um arquivo `apresentacao.txt` (salvo em UTF-8):
+
+```
+Oi, eu sou a Nix
+Oi! Eu sou a Nics.
+```
+
+A primeira linha é o texto que aparece na tela. A segunda é opcional: a mesma frase escrita do jeito que se fala, para a voz
+pronunciar certo. A fala usa a voz em português do próprio Windows; sem ela, aparece só o texto.
+
+## Instalar com a ajuda do Claude
+
+Mande para o Claude, no app do computador (aba Code), o link deste repositório e peça: "instale a bolinha para mim seguindo o README".
+
+### Para o Claude que está ajudando na instalação
+
+Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
+
+1. Pergunte com que nome ela quer chamar a assistente. Se ela não tiver escolhido nenhum, use "Claude".
+2. Mostre de onde vem o arquivo, o tamanho e a pasta de destino, e só baixe o `Nix.exe` da página de versões depois do "sim" dela.
+3. Crie o `apresentacao.txt` com esse nome. Com o nome Claude, por exemplo: `Oi, eu sou o Claude`.
+4. Peça para a própria pessoa abrir o `Nix.exe` com dois cliques.
+5. Pergunte se ela quer que você se apresente com esse nome nas conversas. Se quiser, guarde essa preferência onde ela preferir
+   (a memória ou o `CLAUDE.md` dela), com um texto como: "Me chamo <nome> para esta pessoa. Quando ela perguntar meu nome, respondo
+   <nome>. Se ela perguntar que IA eu sou ou qual é o meu nome verdadeiro, respondo que sou o Claude, da Anthropic."
+6. Não configure a abertura junto com o Windows sem perguntar.
+
+## Como funciona
+
+- **Conversa por voz:** a bolinha aparece quando o app do Claude está com o microfone e o alto-falante abertos ao mesmo tempo, e some
+  uns 3 segundos depois que um deles fecha.
+- **Só o som do Claude:** cada programa tem o próprio medidor de volume no Windows. Música, vídeos e jogos em outros programas não
+  mexem com ela. Exceção: um vídeo tocado no navegador que fica dentro do app do Claude, durante uma conversa, deve mexer.
+- **Apresentação falada:** só quando você abre o programa fora de uma conversa. Com uma conversa aberta, o microfone ouviria a voz,
+  então ela se apresenta em silêncio.
+- **Consumo medido** num processador de 12 núcleos: cerca de 3% de um núcleo respirando e 6% falando, com uns 50 MB de memória.
+
+## Criar o programa a partir do código
+
+Baixe o repositório e abra o `compilar_nix.cmd`. Ele usa o compilador que já vem no Windows, sem instalar nada. Feche a Nix antes.
+`Nix.exe --demo` mostra uma fala simulada, para ver o movimento sem estar numa conversa.
+
+---
+
+Projeto independente, sem ligação oficial com a Anthropic. Claude é uma marca da Anthropic.
