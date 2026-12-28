@@ -17,7 +17,8 @@ Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador
    não deixa a Nix guardar o lugar e o tamanho dela.
 3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
    nele, clique em "Mais informações" e depois em "Executar assim mesmo". Se preferir, crie o seu a partir do código (veja abaixo).
-4. Ela passeia pela tela, se apresenta e vai para o canto. Depois só aparece durante as conversas por voz.
+4. Ela passeia pela tela, se apresenta e vai para o alto, no centro. Depois só aparece durante as conversas por voz. Se você mudar o
+   lugar ou o tamanho, ela guarda o seu.
 
 **Abrir junto com o Windows (recomendado):** botão direito na bolinha ou no ícone perto do relógio e marque "Abrir junto com o
 Windows". Ela inicia escondida no ícone, sem passear pela tela nem falar, e aparece quando você começa uma conversa por voz. Sem
@@ -39,6 +40,12 @@ Passe o mouse por cima da bolinha para ver os botões:
 O botão direito, na bolinha ou no ícone, abre o menu. "Fechar a Nix" desliga o programa de vez, e aí ela não percebe mais
 as conversas até ser aberta de novo; no dia a dia, prefira minimizar. Dois cliques no `Nix.exe` com ela já aberta fazem a bolinha
 aparecer e se apresentar de novo. Um clique durante a entrada pula a apresentação.
+
+No mesmo menu:
+
+- **Falar ao começar a chamada:** vem ligado. Pelas caixas de som, o microfone pode ouvir a apresentação e o Claude achar que foi
+  você quem falou. Se isso incomodar, desmarque: a entrada continua, só com o texto. Com fone de ouvido, não deve acontecer.
+- **Voltar ao lugar e tamanho padrão:** no alto da tela, no centro.
 
 ## Trocar o nome
 
@@ -75,9 +82,10 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
   uns 3 segundos depois que um deles fecha.
 - **Só o som do Claude:** cada programa tem o próprio medidor de volume no Windows. Música, vídeos e jogos em outros programas não
   mexem com ela. Exceção: um vídeo tocado no navegador que fica dentro do app do Claude, durante uma conversa, deve mexer.
-- **Apresentação falada:** só quando você abre o programa fora de uma conversa. Com uma conversa aberta, o microfone ouviria a voz,
-  então ela se apresenta em silêncio.
-- **Consumo medido** num processador de 12 núcleos: cerca de 3% de um núcleo respirando e 6% falando, com uns 50 MB de memória.
+- **Apresentação:** acontece quando você abre o programa e em cada chamada nova. Não acontece quando ela abre junto com o Windows nem
+  quando você só desliga e liga o microfone.
+- **Consumo medido** num processador de 12 núcleos: escondida, cerca de 0,1% de um núcleo e de 5 a 14 MB de memória em uso; na tela,
+  cerca de 3% de um núcleo respirando e 6% falando, com uns 50 MB.
 
 ## Criar o programa a partir do código
 

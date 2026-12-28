@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 static class Programa
 {
@@ -374,7 +374,7 @@ class Abertura
     readonly double varre; double inicio = -1, falaEm = -1, voaEm = -1; bool soa;
     const double Voo = 1.0;
     public PointF Onde; public float Tamanho = .1f, Pico; public bool Acabou, Apresentando;
-    public bool Calada;   // com conversa aberta, o microfone ouviria a apresentação: fica só o texto
+    public bool Calada;   // só o texto, sem a voz
     public bool ComFala { get { return voz != null; } }
 
     public Abertura(Rectangle tela, Point casa, float tamanhoFinal, Voz voz)
@@ -427,6 +427,8 @@ unsafe class Janela : Camada
     const float RaioBase = 75;               // bolinha de 150 pontos de largura no tamanho normal
     const float Folga = 110f / 75f;          // espaço em volta para ela crescer com a voz
     const float Cresce = 101f / 75f;          // até onde ela chega com voz forte
+    const float TamanhoPadrao = .75f;        // na primeira vez: no alto da tela, bem no centro (escolha do usuário)
+    const float AlturaPadrao = 133;
     const float MenorTamanho = .4f, MaiorTamanho = 2f;
     const int LadoBotao = 30;
     enum Botao { Nenhum = -1, Cadeado, Menor, Maior, Mover, Minimizar }
@@ -444,7 +446,7 @@ unsafe class Janela : Camada
     readonly StreamWriter registro;
 
     // Ajustes guardados: o centro da bolinha na tela, o tamanho e o cadeado
-    Point centro, casa; float tamanho = 1, tamanhoAlvo = 1; bool trancada;
+    Point centro, casa; float tamanho = TamanhoPadrao, tamanhoAlvo = TamanhoPadrao; bool trancada, falaNasChamadas = true;
 
     int lado; float dpi = 1;                 // lado do quadrado da bolinha
     double ultimo, mostrarAte = -1, proximoRegistro, proximaFrente, mouseVistoEm = -100;
@@ -471,19 +473,21 @@ unsafe class Janela : Camada
         var trancar = new MenuItem("Trancar", delegate { Trancar(); });
         menu.MenuItems.Add(alternar);
         menu.MenuItems.Add(trancar);
-        menu.MenuItems.Add(new MenuItem("Voltar ao tamanho normal", delegate { tamanhoAlvo = 1; Guardar(); }));
+        menu.MenuItems.Add(new MenuItem("Voltar ao lugar e tamanho padrão", delegate { EncerrarAbertura(tempo.Elapsed.TotalSeconds); centro = casa = LugarPadrao(); tamanhoAlvo = TamanhoPadrao; Guardar(); }));
         var comWindows = new MenuItem("Abrir junto com o Windows", delegate
         {
             try { ComWindows.Mudar("Nix", !ComWindows.Ligado("Nix")); }
             catch (Exception) { MessageBox.Show("O Windows não deixou mudar essa opção.", "Nix"); }
         });
-        if (!demo) menu.MenuItems.Add(comWindows);
+        var falar = new MenuItem("Falar ao começar a chamada", delegate { falaNasChamadas = !falaNasChamadas; Guardar(); });
+        if (!demo) { menu.MenuItems.Add(falar); menu.MenuItems.Add(comWindows); }
         menu.MenuItems.Add("-");
         menu.MenuItems.Add(new MenuItem("Fechar a Nix", delegate { Close(); }));
         menu.Popup += delegate
         {
             alternar.Text = Visivel() ? "Minimizar" : "Mostrar agora";
             trancar.Text = trancada ? "Destrancar" : "Trancar";
+            falar.Checked = falaNasChamadas;
             comWindows.Checked = ComWindows.Ligado("Nix");
         };
         ContextMenu = menu;
@@ -496,13 +500,12 @@ unsafe class Janela : Camada
     {
         base.OnLoad(e);
         dpi = Math.Max(.5f, GetDpiForWindow(Handle) / 96f);
-        Rectangle tela = Screen.PrimaryScreen.WorkingArea;
-        centro = new Point(tela.Right - (int)(120 * dpi), tela.Bottom - (int)(150 * dpi));
+        centro = LugarPadrao();
         Ler(); LerApresentacao();
         Medir(); centro = casa = DentroDaTela(centro);
         icone.Icon = CriarIcone(); icone.Visible = true;
         if (!demo) ouvinte.Iniciar();
-        if (Escondida) { } else if (ComAbertura) Abrir(true); else mostrarAte = 8;
+        if (Escondida) Descansar(); else if (ComAbertura) Abrir(true); else mostrarAte = 8;
         relogio.Interval = 15; relogio.Start();
     }
 
@@ -510,7 +513,16 @@ unsafe class Janela : Camada
 
     protected virtual bool ComAbertura { get { return true; } }
 
-    // Ao abrir o programa ela fala; quando uma conversa começa, entra em silêncio, para o microfone não ouvi-la.
+    // Ao abrir o programa e em cada chamada nova. A voz nas chamadas pode ser desligada no menu, porque o microfone
+    // também a ouve quando o som sai pelas caixas.
+    // Ao se esconder, devolve ao Windows a memória que só servia para desenhar e falar.
+    static void Descansar()
+    {
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        using (Process p = Process.GetCurrentProcess()) SetProcessWorkingSetSize(p.Handle, new IntPtr(-1), new IntPtr(-1));
+    }
+    [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);
+
     void Abrir(bool falando)
     {
         if (abertura != null) return;
@@ -571,6 +583,12 @@ unsafe class Janela : Camada
 
     // ---- ajustes
 
+    Point LugarPadrao()
+    {
+        Rectangle t = Screen.PrimaryScreen.Bounds;
+        return new Point(t.Left + t.Width / 2, t.Top + (int)(AlturaPadrao * dpi));
+    }
+
     void Ler()
     {
         try
@@ -578,10 +596,10 @@ unsafe class Janela : Camada
             string[] v = File.ReadAllText(arquivoAjustes).Split(';');
             var c = new Point(int.Parse(v[0]), int.Parse(v[1]));
             float t = float.Parse(v[2], CultureInfo.InvariantCulture);
-    trancada = v[3].Trim() == "1"; tranca = trancada ? 1 : 0; centro = c;
+    trancada = v[3].Trim() == "1"; tranca = trancada ? 1 : 0; centro = c; falaNasChamadas = v.Length < 5 || v[4].Trim() != "0";
             tamanho = tamanhoAlvo = Math.Max(MenorTamanho, Math.Min(MaiorTamanho, t));
         }
-        catch (Exception) { }   // primeira vez ou arquivo estragado: fica no canto, no tamanho normal
+        catch (Exception) { }   // primeira vez ou arquivo estragado: fica no lugar e no tamanho padrão
     }
 
     void LerApresentacao()
@@ -598,7 +616,7 @@ unsafe class Janela : Camada
 
     void Guardar()
     {
-        try { File.WriteAllText(arquivoAjustes, string.Format(CultureInfo.InvariantCulture, "{0};{1};{2:0.000};{3}", casa.X, casa.Y, tamanhoAlvo, trancada ? 1 : 0)); }
+        try { File.WriteAllText(arquivoAjustes, string.Format(CultureInfo.InvariantCulture, "{0};{1};{2:0.000};{3};{4}", casa.X, casa.Y, tamanhoAlvo, trancada ? 1 : 0, falaNasChamadas ? 1 : 0)); }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -680,13 +698,13 @@ unsafe class Janela : Camada
         if (conversa != conversaAntes)
         {
             pedido = null; conversaAntes = conversa;
-            if (conversa && presenca <= 0 && ComAbertura) Abrir(false);
+            if (conversa && ouvinte.ChamadaNova() && ComAbertura) Abrir(true);
         }
         // Dois cliques no Nix.exe com ela já aberta: aparece e se apresenta de novo.
         if (Chamar != null && Chamar.WaitOne(0) && abertura == null) { pedido = null; Abrir(true); }
         if (abertura != null)
         {
-            abertura.Calada = conversa;
+            abertura.Calada = conversa && !falaNasChamadas;
             abertura.Passo(agora);
             if (abertura.Acabou) EncerrarAbertura(agora);
             else { centro = Point.Round(abertura.Onde); tamanho = abertura.Tamanho; }
@@ -708,7 +726,7 @@ unsafe class Janela : Camada
 
         if (presenca <= 0)
         {
-            if (naTela) { ShowWindow(Handle, 0); sombra.Sumir(); naTela = false; }
+            if (naTela) { ShowWindow(Handle, 0); sombra.Sumir(); naTela = false; ouvinte.Atenta = false; Descansar(); }
             relogio.Interval = 400;   // sumida: quase não trabalha
             return;
         }
@@ -750,7 +768,7 @@ unsafe class Janela : Camada
             proximaFrente = agora + 1;
             SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40);   // mostra por cima, sem ativar
             sombra.Atras(Handle);
-            naTela = true;
+            naTela = true; ouvinte.Atenta = true;
         }
         if (abertura != null) MoverRastro(agora);
     }
@@ -922,6 +940,10 @@ class OuvinteDoClaude
     volatile bool parar; volatile float pico; volatile bool conversando;
     public float Pico { get { return pico; } }
     public bool Conversando { get { return conversando; } }
+    // Só é chamada nova se o alto-falante do app chegou a fechar desde a última; desligar e ligar o microfone não conta.
+    volatile bool saidaFechou = true;
+    public volatile bool Atenta;   // só mede o volume com a bolinha na tela
+    public bool ChamadaNova() { bool nova = saidaFechou; saidaFechou = false; return nova; }
 
     readonly List<object> medidores = new List<object>();
     readonly Dictionary<int, bool> ehClaude = new Dictionary<int, bool>();
@@ -946,18 +968,20 @@ class OuvinteDoClaude
                 catch (InvalidCastException) { Soltar(); }
                 double s = relogio.Elapsed.TotalSeconds;
                 if (saidaAberta && microfoneAberto) vistoEm = s;
+                if (!saidaAberta) saidaFechou = true;
                 conversando = s - vistoEm < Tolerancia;
                 proxima = relogio.ElapsedMilliseconds + EntreProcuras;
             }
             float maior = 0;
-            if (conversando)
+            bool medir = conversando && Atenta;
+            if (medir)
                 foreach (object m in medidores)
                 {
                     float v;
                     if (((IMedidor)m).Pico(out v) == 0 && v > maior) maior = v;
                 }
             pico = maior;
-            Thread.Sleep(conversando ? 15 : EntreProcuras);
+            Thread.Sleep(medir ? 15 : EntreProcuras);
         }
         Soltar();
     }
@@ -972,7 +996,13 @@ class OuvinteDoClaude
     {
         Soltar();
         var lista = (IEnumerador)new MMDeviceEnumerator();
-        try { saidaAberta = Sessoes(lista, 0, true); microfoneAberto = Sessoes(lista, 1, false); }
+        try
+        {
+            // Sem o microfone aberto não há conversa: nem olha os alto-falantes (a parte mais demorada),
+            // a não ser para notar que a chamada anterior terminou.
+            microfoneAberto = Sessoes(lista, 1, false);
+            if (microfoneAberto || !saidaFechou) saidaAberta = Sessoes(lista, 0, true);
+        }
         finally { Marshal.ReleaseComObject(lista); }
     }
 
