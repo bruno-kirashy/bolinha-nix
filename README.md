@@ -1,9 +1,9 @@
 # Nix, a bolinha que reage à voz do Claude
 
+![Oi, eu sou a Nix: a bolinha que ganha vida quando o Claude fala com você](imagens/capa.png)
+
 Uma bolinha laranja que fica por cima da tela e ganha vida quando o Claude fala com você por voz, no app do Claude para
 Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido de uma luminária e, no silêncio, ela só respira.
-
-![A bolinha com os botões, em fundo claro e escuro](imagens/nix.png)
 
 **Não gasta tokens.** O programa não usa IA. Ele só lê o medidor de volume que o Windows já mantém para o app do Claude: não grava,
 não transcreve e não envia áudio. Só usa a internet quando você clica em "Verificar atualizações".
