@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 
 static class Programa
 {
@@ -896,6 +896,8 @@ unsafe class Janela : Camada
         if (!naTela || (agora >= proximaFrente && !menuAberto))
         {
             proximaFrente = agora + 1;
+            // ShowWindow avisa o .NET que a janela voltou; só com SetWindowPos ele a trata como invisível e o menu dá erro.
+            if (!naTela) ShowWindow(Handle, 8);
             SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40);   // mostra por cima, sem ativar
             sombra.Atras(Handle);
             naTela = true; ouvinte.Atenta = true;
@@ -1002,10 +1004,11 @@ unsafe class Janela : Camada
         if (m.Msg == 0x21) { m.Result = new IntPtr(3); return; }   // clicar nela não tira o foco do outro programa
         if (m.Msg == 0x7B)                                         // botão direito
         {
+            if (!Visible) return;   // sumiu bem na hora do clique
             // O menu precisa do foco para fechar ao clicar fora; depois o foco volta para onde estava.
             IntPtr antes = GetForegroundWindow();
             SetForegroundWindow(Handle);
-            menuAberto = true; base.WndProc(ref m); menuAberto = false;
+            menuAberto = true; try { base.WndProc(ref m); } finally { menuAberto = false; }
             if (antes != IntPtr.Zero && !IsDisposed && GetForegroundWindow() == Handle) SetForegroundWindow(antes);
             return;
         }
