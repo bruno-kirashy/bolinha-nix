@@ -1,0 +1,49 @@
+[package]
+name = "nix"
+version = "1.0.0"
+edition = "2024"
+description = "Bolinha que reage à voz do app do Claude"
+repository = "https://github.com/bruno-kirashy/bolinha-nix"
+license = "MIT"
+
+# Servem no Windows e no Linux.
+[dependencies]
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+ab_glyph = "0.2"
+sha2 = { version = "0.10", default-features = false }
+tinyjson = "2"
+
+# Só no Windows. A versão 0.58 é de propósito: as mais novas pedem uma ferramenta que a versão GNU do Rust não deixa à mão.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Media_Speech",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Testes mais rápidos, sem perder as conferências.
+[profile.dev]
+opt-level = 1

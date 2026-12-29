@@ -1,102 +1,111 @@
-# Nix: mapa do projeto
+# Nix em Rust: guia para quem mexe no código (pessoa ou IA)
 
-Leia este arquivo antes de abrir o código. Ele diz onde está cada coisa, para você ir direto ao trecho certo e gastar menos tokens. O
-`nix.cs` tem mais de 1.300 linhas: procure pelo nome da classe ou do método em vez de ler o arquivo inteiro.
+Bolinha que fica por cima de tudo e reage à voz do app do Claude. Leia este arquivo antes de abrir o código: ele diz onde está cada coisa.
+Os nomes no código são em português. O comportamento veio da versão em C# (1.5.2).
 
-Se o seu trabalho é **instalar** a Nix para alguém, e não mexer no código, siga o `README.md`.
+## Situação
+- **Windows:** tem tudo o que a versão em C# tem.
+- **Linux:** a parte comum, com o Menu e o guia, compila para Linux, mas a parte do sistema ainda não foi feita nem testada. Ajuda é bem-vinda: comece por `src/plataforma/linux/mod.rs`.
 
-## O que é
+## Regras que não mudam
+1. Só ler o **volume** que o sistema já mede. Nunca capturar, gravar, transcrever ou enviar áudio.
+2. Nada de IA e nada de internet, a não ser quando a pessoa pedir para verificar atualizações.
+3. Nunca tirar o foco do programa em uso, nem segurar cliques onde não há desenho.
+4. `src/nucleo/` não chama Windows nem Linux. O que depende do sistema passa por `nucleo::sistema::Sistema`.
+5. `ajustes.txt` continua igual ao do C#: `x;y;tamanho;trancada;com_voz;voz_natural;cor`. Cor nova entra no **fim** de `cor::TODAS`.
 
-Programa para Windows: uma bolinha sempre por cima da tela, que aparece durante as conversas por voz no app do Claude e se mexe conforme ele
-fala. É um executável só, em C# 5 com .NET Framework 4 e Windows Forms, compilado com o `csc.exe` que já vem no Windows. Sem pacotes, sem
-arquivo de projeto e sem instalador. Nomes, comentários e textos são em português.
-
-## O que não pode mudar
-
-- **Som:** só lê o medidor de volume do app do Claude. Nunca gravar, transcrever nem enviar áudio, e nunca chamar uma IA.
-- **Internet:** só quando a pessoa clica em "Verificar atualizações".
-- **Foco:** a bolinha não pode tirar o foco do programa que a pessoa está usando, e janelas invisíveis não podem segurar cliques.
-- **Abrir com o Windows** e **falar na apresentação** vêm desligados. Só a pessoa liga.
-- **Leveza:** escondida, quase não trabalha. Meça antes e depois de mexer na animação (os valores estão no `README.md`).
-
-## Arquivos
-
+## Mapa
 | Arquivo | O que tem |
 |---|---|
-| `nix.cs` | o programa: início, cores, desenho da bolinha, janela, animação, mouse, ajustes e leitura do volume |
-| `guia.cs` | `Telinha` (base das telas escuras), `Opcao` (chave de ligar e desligar) e `Guia` (telas da primeira vez) |
-| `menu.cs` | `Painel`, a telinha "Menu", e `Linha`, cada linha dela |
-| `atualizar.cs` | `Atualizador`: procura, baixa, confere e troca o `Nix.exe` |
-| `compilar_nix.cmd` | cria o `Nix.exe`; todo `.cs` novo precisa entrar nele |
-| `nix.png` | imagem de onde saem as cores da bolinha; vai dentro do programa |
-| `nix.ico` | ícone do arquivo `Nix.exe` |
-| `voz.wav` | gravação da apresentação; vai dentro do programa e não é coberta pela licença MIT |
-| `imagens/` | imagens do `README.md` |
-
-Fora do Git, na mesma pasta do programa: `Nix.exe`, `ajustes.txt` (criado sozinho) e `apresentacao.txt` (opcional, troca a frase).
+| `src/main.rs` | opções da linha de comando |
+| `src/nucleo/app.rs` | o cérebro: quando aparece, tamanho, mouse, botões, um quadro da animação (`App::quadro`) |
+| `src/nucleo/app/telinhas.rs` | a parte da `App` que cuida do Menu, do guia, da voz do sistema e da atualização |
+| `src/nucleo/app/testes.rs` | usa a `App` inteira num sistema de mentira |
+| `src/nucleo/telinha.rs` | base do Menu e do guia: cores, letras, chaves, mouse, `Pedido` (o que a pessoa escolheu) |
+| `src/nucleo/painel.rs` | o Menu |
+| `src/nucleo/guia.rs` | o guia da primeira vez: páginas, textos e cenas |
+| `src/nucleo/atualizar.rs` | procura, baixa, confere e troca o programa |
+| `src/nucleo/bola.rs` | desenho da bolinha (`Bola`) e da `Sombra` |
+| `src/nucleo/cor.rs` | as dez cores |
+| `src/nucleo/suave.rs` | volume vira movimento macio; fala simulada |
+| `src/nucleo/abertura.rs` | a entrada pela tela |
+| `src/nucleo/voz.rs` | a gravação da apresentação e o volume dela |
+| `src/nucleo/botoes.rs`, `texto.rs`, `imagem.rs` | desenhos dos botões, letras, formas |
+| `src/nucleo/ajustes.rs` | ler e escrever `ajustes.txt` e a frase de `apresentacao.txt` |
+| `src/nucleo/som.rs` | os números que a leitura do som conta para a `App` |
+| `src/nucleo/sistema.rs` | **a lista do que cada sistema precisa fazer** |
+| `src/plataforma/windows/` | `mod.rs` (laço, cliques), `camada.rs` (janela transparente), `telinha.rs` (janela do Menu e do guia), `menu.rs` (botão direito), `bandeja.rs` (ícone), `som.rs` (volume do Claude), `fala.rs` (voz do Windows), `inicio.rs` (abrir junto), `internet.rs` |
+| `build.rs` | põe o ícone e a versão dentro do `.exe`, sem programa a mais |
+| `src/plataforma/linux/mod.rs` | o que falta para o Linux |
+| `recursos/liquido.rgb` | amostra de 160x160 cores, tirada da imagem original pela versão em C# |
 
 ## Onde mexer
-
 | Para mudar | Vá em |
 |---|---|
-| Opções de linha de comando, impedir duas abertas | `Programa.Main` (`nix.cs`) |
-| Cores | `Cor.Todas` (`nix.cs`) |
-| Desenho da bolinha, "líquido", luz lateral | `Bola` (`nix.cs`) |
-| Quanto e quão rápido ela cresce com a voz | `Suave.Passo` e `Janela.Cresce` (`nix.cs`) |
-| Sombra e gotinhas do rastro | `Sombra` e `Gotinha` (`nix.cs`) |
-| Passeio de entrada e apresentação | `Abertura`, `Janela.Abrir`, `Janela.MoverRastro` e `Janela.DesenharLegenda` (`nix.cs`) |
-| Voz da apresentação | `Voz` (`nix.cs`) |
-| Quando aparece e quando some | `Janela.Visivel` e `Janela.Quadro` (`nix.cs`) |
-| Lugar e tamanho padrão | `Janela.LugarPadrao`, `TamanhoPadrao` e `AlturaPadrao` (`nix.cs`) |
-| Botões embaixo da bolinha | `Botao`, `Icones`, `Janela.Barra`, `Janela.LugarDoBotao` e `Janela.DesenharBotoes` (`nix.cs`) |
-| Arrastar, clicar, rodinha | `Janela.VerMouse`, `Janela.OnMouseDown` e `Janela.OnMouseWheel` (`nix.cs`) |
-| Botão direito | construtor de `Janela` (`nix.cs`) |
-| Opções da telinha Menu | `Janela.AbrirPainel` (o que tem, em `nix.cs`) e `Painel` (como desenha, em `menu.cs`) |
-| Textos e páginas do guia | construtor de `Guia` (`guia.cs`) |
-| Aparência comum do guia e do Menu | `Telinha` (`guia.cs`) |
-| Abrir junto com o Windows | `ComWindows` (`nix.cs`) |
-| Ler e guardar ajustes | `Janela.Ler` e `Janela.Guardar` (`nix.cs`) |
-| Saber se há conversa e ler o volume | `OuvinteDoClaude` (`nix.cs`) |
-| Atualização | `Janela.VerificarAtualizacao` (`nix.cs`) e `Atualizador` (`atualizar.cs`) |
+| Uma cor | `cor::TODAS` |
+| Quanto cresce com a voz | `0.30 * nivel` em `Bola::desenhar`, e `FOLGA`/`CRESCE` em `app.rs` |
+| Rapidez da reação | `Suave::passo` |
+| Caminho e tempo da entrada | `abertura.rs` |
+| Tamanho e lugar padrão | `ajustes::TAMANHO_PADRAO`, `ALTURA_PADRAO` em `app.rs` |
+| Opções e textos do Menu | `Painel::novo`; o que cada uma faz, `App::atender` em `app/telinhas.rs` |
+| Páginas do guia | `Guia::novo` |
+| Recados da atualização | `Atualizacao::recado` em `app/telinhas.rs` |
+| Número da versão | `version` em `Cargo.toml` (vai para o Menu e para o arquivo) |
+| Opções do botão direito | `Acao` e `App::menu` em `app.rs`; `abrir_menu` na parte do sistema |
+| Reconhecer o app do Claude | `eh_app_do_claude` em `windows/som.rs` |
 
-## Como funciona
-
-1. `OuvinteDoClaude` roda numa linha de execução própria. Uma vez por segundo pergunta ao Windows (WASAPI) se o `claude.exe` está com o
-   microfone **e** o alto-falante abertos: isso é uma conversa. Com a bolinha na tela, lê o volume a cada 15 ms e publica em `Pico`.
-2. O relógio de `Janela` chama `Quadro`: cerca de 60 vezes por segundo falando, 30 parada e 2 ou 3 escondida.
-3. `Quadro` decide se ela aparece (`Visivel`), passa o volume por `Suave`, desenha com `Bola.Desenhar` e envia a imagem ao Windows com
-   `Camada.Publicar`.
-4. `Camada` é a base das janelas transparentes: `Janela`, `Sombra` e `Gotinha`. O guia e o Menu são janelas comuns, vindas de `Telinha`.
-
-`ajustes.txt` é uma linha com sete campos: `x;y;tamanho;trancada;comVoz;vozNatural;cor`. O último é a posição em `Cor.Todas`. Campo novo entra
-no fim, e `Ler` precisa continuar aceitando os arquivos antigos.
-
-## Cuidados que já custaram um erro
-
-- **Cor nova sempre no fim de `Cor.Todas`:** a posição é o que fica guardado. No meio da lista, troca a cor de quem já usa.
-- **Janela transparente sem desenho segura cliques:** o .NET mostra a janela antes do primeiro `Publicar`. Por isso `Quadro` a esconde quando
-  ela começa sumida.
-- **Mostrar de novo com `ShowWindow`:** só com `SetWindowPos`, o .NET acha que ela continua invisível, e o botão direito dá erro.
-- **Menu em branco no Windows 11 (visto na versão 26300):** `MenuVisivel` manda redesenhar os menus. Não tire.
-- **Voz na caixa de som:** o microfone ouve a apresentação, e o Claude acha que foi a pessoa. Por isso ela vem muda.
-- **Atualização:** não troque o `Nix.exe` à mão com a Nix aberta; ao clicar em "Verificar atualizações", ela não consegue trocar o arquivo.
-- **C# 5:** o compilador do Windows não aceita recursos mais novos, como `$"..."`, `?.`, `nameof` ou `out var`.
+## Cuidados (erros que já aconteceram)
+- Janela visível e ainda vazia segura cliques no canto da tela. As janelas nascem escondidas e só aparecem já desenhadas.
+- O Windows chama `janela()` de dentro das nossas próprias chamadas. Por isso a Nix é usada com `com(...)`, que desiste se ela já estiver em uso. Nunca abrir menu dentro de `com`.
+- Trabalho demorado (voz do sistema, internet) roda fora da linha principal, com `a_parte`; a resposta é vista no quadro seguinte.
+- O Windows toca o som direto da memória: ele precisa ficar guardado em `Win::tocando` até acabar.
+- Não trocar o `Nix.exe` à mão com ele aberto e depois usar "Verificar atualizações". O programa aberto vira `Nix.exe.antigo` e some na próxima abertura.
+- No Windows 11 26300 o menu abre em branco; `menu::redesenhar` resolve.
+- A imagem é `0xAARRGGBB` com a transparência já aplicada. O tiny-skia usa a ordem contrária, então `imagem::tinta` troca vermelho e azul.
+- Conversa por voz = microfone **e** alto-falante do app abertos. Só é chamada nova se o alto-falante chegou a fechar.
+- A dependência `windows` fica na 0.58: as mais novas pedem o `dlltool`, que não fica à mão na versão GNU do Rust.
 
 ## Compilar e testar
+```
+rustup default stable-x86_64-pc-windows-gnu
+cargo build --release
+cargo test
+cargo check --target x86_64-unknown-linux-gnu
+```
+- **Pasta com acento no caminho:** a versão GNU falha na etapa final. Aponte `CARGO_TARGET_DIR` para uma pasta sem acento.
+- `nix --demo` mostra uma fala simulada. `--teste` convive com outra Nix aberta. `--registro <arquivo>` anota volume e movimento.
+- `nix --guia` mostra o guia da primeira vez. `--atualizada` espera a versão antiga fechar.
+- Com `--demo` ou `--teste`, "Abrir junto com o Windows" usa o nome `NixTeste` no registro, para não mexer na de verdade.
+- `cargo test -- --ignored voz_do_windows` e `internet_de_verdade` usam a voz e a internet deste computador, sem tocar som.
+- `cargo test ouvir_de_verdade -- --ignored --nocapture`, durante uma conversa por voz, mostra o volume lido.
+- `cargo test fotos -- --ignored` grava as telas para olhar (veja `app/testes.rs`).
+- Mudou o desenho? `cargo test gravar_quadros -- --ignored` grava quadros para comparar com o C#. Em 29/12/2026 a diferença era zero nas dez cores.
 
-Feche a Nix e rode `compilar_nix.cmd`. Não há testes automáticos: confira à mão.
+## Publicar
+O compilador grava no programa o caminho das pastas de quem compilou, com o nome de usuário. Para tirar, compile assim (no Bash do Git):
+```
+RUSTFLAGS="--remap-path-prefix=$(cygpath -w ~)=." cargo build --release
+grep -a -c -i "$USERNAME" target/release/nix.exe     # tem que dar 0
+```
+O arquivo vai para a versão com o nome `Nix.exe`. Só publicar com o "sim" do dono do projeto.
 
-- `Nix.exe --demo`: fala simulada, sem precisar de conversa. Pode ficar aberta junto com a Nix normal.
-- `Nix.exe --escondida`: começa só no ícone, como ao ligar o computador. Clique em toda a tela, inclusive nos cantos.
-- `Nix.exe --guia`: mostra o guia da primeira vez.
-- `Nix.exe --registro arquivo.txt`: anota volume e estado, só em números.
+## Branches
+- `main`: a versão em Rust publicada. Recebe o que foi aprovado na `rust-windows-dev`.
+- `csharp-dev`: a versão em C#, com o próprio `CLAUDE.md`.
+- `rust-linux-dev`: saiu do ponto em que a parte comum ficou pronta. É onde a versão de Linux deve ser feita.
+- `rust-windows-dev`: o desenvolvimento da versão para Windows. O que mudar em `src/nucleo/` nasce aqui e depois é levado para a outra só com os arquivos comuns, sem misturar o código do Windows:
+  `git checkout rust-windows-dev -- src/nucleo src/main.rs build.rs recursos CLAUDE.md AGENTS.md Cargo.toml Cargo.lock`
 
-Antes de publicar, confira também o botão direito na bolinha e no ícone, cada linha do Menu, a troca de cor e o começo e o fim de uma conversa.
+## Consumo medido
+Lado a lado com o C# 1.5.2, com a fala simulada, num i5-10400F (29/12/2026): processador 3,7% de um núcleo contra 5,0%; memória reservada 2,4 MB contra 27,5 MB.
+Com o Menu aberto e a bolinha falando: 5,4% de um núcleo, 10 MB reservados e 34 MB em uso. Minimizada: 0,35% e 3 MB reservados.
+Medir por ciclos (`QueryProcessCycleTime`): o tempo de processador comum do Windows erra muito em programas que trabalham em pedacinhos, como este.
+`cargo test --release custo -- --ignored --nocapture` mostra o custo de desenhar um quadro.
 
-## Publicar uma versão
-
-1. Mude o número nas duas linhas `AssemblyVersion` e `AssemblyFileVersion` do `nix.cs` e compile.
-2. Atualize o `README.md`, e este arquivo se algo mudou de lugar. Os commits são em inglês.
-3. Crie a versão no GitHub com a marca `vX.Y.Z`, igual ao número do código, e o arquivo `Nix.exe` com esse nome exato. O "Verificar
-   atualizações" depende dos dois.
-4. Teste a atualização a partir da versão anterior, numa cópia em outra pasta.
+## Versões e nomes no GitHub
+- Rust: `rust-v1.0.0`, `rust-v1.1.0`... C#: `csharp-v1.6.0` em diante. Cada uma tem a própria numeração.
+- As marcas antigas do C# (`v1.0.0` a `v1.5.2`) ficam como estão, para os links não quebrarem.
+- "Verificar atualizações" só enxerga a própria família: a **marca** diz a linguagem (`rust-v`) e o **nome do arquivo** diz o sistema
+  (`Nix.exe` no Windows; o Linux terá outro, em `Sistema::arquivo`). Nunca usar `releases/latest`: a mais recente pode ser da outra.
+- O lugar de "mais recente" do GitHub é sempre da Rust, porque o README aponta para `releases/latest`. As de C# são publicadas com `--latest=false`.
+- A Nix em C# até a 1.5.2 ainda usa `releases/latest` e só entende marcas como `v1.5.2`. Quando a do Rust for a mais recente, ela avisa que não conseguiu atualizar; nada estraga, basta baixar à mão uma vez.

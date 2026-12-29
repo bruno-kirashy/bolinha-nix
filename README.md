@@ -8,11 +8,25 @@ Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido
 **Não gasta tokens.** O programa não usa IA. Ele só lê o medidor de volume que o Windows já mantém para o app do Claude: não grava,
 não transcreve e não envia áudio. Só usa a internet quando você clica em "Verificar atualizações".
 
+## Duas versões
+
+As duas têm a mesma aparência e as mesmas funções. Só uma fica aberta de cada vez.
+
+| | Rust | C# |
+|---|---|---|
+| Situação | a principal, onde entram as novidades | [continua disponível](../../tree/csharp-dev) |
+| Memória reservada | cerca de 3 MB | cerca de 28 MB |
+| Processador, falando (de um núcleo) | cerca de 4% | cerca de 5% |
+| Marca nas [versões](../../releases) | `rust-v...` | `csharp-v...` (até a 1.5.2, só `v...`) |
+
+"Verificar atualizações" só procura versões da mesma família: a Nix em Rust nunca baixa a de C#, nem a de outro sistema. A parte
+comum da versão em Rust já está pronta para Linux, mas a Nix **ainda não funciona no Linux**.
+
 ## Instalar
 
 Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador não funciona.
 
-1. Baixe o `Nix.exe` na página de [versões](../../releases/latest).
+1. Baixe o `Nix.exe` na página da [versão mais nova](../../releases/latest).
 2. Crie uma pasta só para ele, por exemplo `Documentos\Nix`, e coloque o arquivo lá. Evite `Arquivos de Programas`: ali o Windows
    não deixa a Nix guardar o lugar e o tamanho dela.
 3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
@@ -27,9 +41,11 @@ isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o a
 
 **Desinstalar:** no Menu, desligue "Abrir junto com o Windows". Depois, no botão direito, escolha "Fechar a Nix" e apague a pasta.
 
-**Atualizar:** botão direito, "Menu", "Verificar atualizações" (até a 1.4.0, a opção fica direto no botão direito). Se houver versão nova, ela pergunta, baixa, confere se o arquivo chegou inteiro
-e abre de novo sozinha, com as suas escolhas guardadas. Se a sua versão for a 1.2.0 ou anterior, troque o arquivo à mão desta vez:
-feche a Nix, substitua o `Nix.exe` pelo novo e abra.
+**Atualizar:** botão direito, "Menu", "Verificar atualizações". Se houver versão nova, o aviso aparece ali mesmo.
+Clique de novo, e ela baixa, confere se o arquivo chegou inteiro e abre a nova sozinha, com as suas escolhas guardadas.
+
+**Vindo da versão em C#:** feche a Nix, troque o `Nix.exe` pelo novo na mesma pasta e abra. As escolhas continuam. Se você mudar de pasta,
+ligue de novo "Abrir junto com o Windows".
 
 ## Usar
 
@@ -104,24 +120,21 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
 
 ### Quanto ela consome
 
-Valores aproximados da versão 1.5.1, com a bolinha no tamanho padrão, num Intel Core i5-10400F (6 núcleos, 12 threads):
+Valores aproximados, com a bolinha no tamanho padrão, num Intel Core i5-10400F (6 núcleos, 12 threads):
 
-| Situação | Processador (de um núcleo) | Memória em uso |
+| Situação | Processador (de um núcleo) | Memória reservada |
 |---|---|---|
-| Escondida | menos de 1% | 12 a 14 MB depois de uma conversa; até 30 MB logo que abre |
-| Na tela, parada | cerca de 4% | 14 a 18 MB |
-| Na tela, falando | cerca de 6% | 14 a 18 MB |
-| Com o Menu aberto | cerca de 9% | cerca de 30 MB |
+| Minimizada | menos de 1% | cerca de 3 MB |
+| Na tela, falando | cerca de 4% | cerca de 3 MB |
+| Falando, com o Menu aberto | cerca de 5% | cerca de 10 MB |
 
-Durante a apresentação, a memória sobe para 50 a 65 MB por alguns segundos e depois volta. O Gerenciador de Tarefas mostra números
-menores, porque divide o processador por todas as threads e conta só a memória exclusiva do programa: nesse computador, cerca de 1% ou
-menos de processador e de 5 a 15 MB. Uma bolinha maior gasta mais.
+O Gerenciador de Tarefas mostra números menores de processador, porque divide por todas as threads. Uma bolinha maior gasta mais.
 
 ## Criar o programa a partir do código
 
 Vai mexer no código, sozinho ou com uma IA? Comece pelo [CLAUDE.md](CLAUDE.md): ele diz onde está cada coisa.
 
-Baixe o repositório e abra o `compilar_nix.cmd`. Ele usa o compilador que já vem no Windows, sem instalar nada. Feche a Nix antes.
+Com o [Rust](https://rust-lang.org) instalado, rode `cargo build --release`. O programa sai em `target/release/nix.exe`.
 `Nix.exe --demo` mostra uma fala simulada, para ver o movimento sem estar numa conversa.
 
 ## Licença
@@ -129,7 +142,7 @@ Baixe o repositório e abra o `compilar_nix.cmd`. Ele usa o compilador que já v
 O código é aberto, com a [licença MIT](LICENSE): você pode usar, mudar e distribuir, mantendo o aviso com o crédito de
 [bruno-kirashy](https://github.com/bruno-kirashy).
 
-A licença não vale para a gravação `voz.wav`, que também vai dentro do `Nix.exe`: ela é a voz do app do Claude. Se for distribuir a sua
+A licença não vale para a gravação `recursos/voz.wav`, que também vai dentro do `Nix.exe`: ela é a voz do app do Claude. Se for distribuir a sua
 própria versão, troque a gravação por outra.
 
 ---
