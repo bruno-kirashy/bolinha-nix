@@ -21,13 +21,13 @@ Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador
    no centro. Depois só aparece durante as conversas por voz. Se você mudar o
    lugar ou o tamanho, ela guarda o seu.
 
-**Abrir junto com o Windows (recomendado):** botão direito na bolinha ou no ícone perto do relógio e marque "Abrir junto com o
-Windows". Ela inicia escondida no ícone, sem passear pela tela nem falar, e aparece quando você começa uma conversa por voz. Sem
-isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o arquivo de pasta, marque a opção de novo.
+**Abrir junto com o Windows (recomendado):** clique com o botão direito na bolinha ou no ícone perto do relógio, abra o
+"Menu" e ligue "Abrir junto com o Windows". Ela inicia escondida no ícone, sem passear pela tela nem falar, e aparece quando você começa uma conversa por voz. Sem
+isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o arquivo de pasta, desligue e ligue a opção de novo.
 
-**Desinstalar:** desmarque "Abrir junto com o Windows", escolha "Fechar a Nix" no mesmo menu e apague a pasta.
+**Desinstalar:** no Menu, desligue "Abrir junto com o Windows". Depois, no botão direito, escolha "Fechar a Nix" e apague a pasta.
 
-**Atualizar:** botão direito, "Verificar atualizações". Se houver versão nova, ela pergunta, baixa, confere se o arquivo chegou inteiro
+**Atualizar:** botão direito, "Menu", "Verificar atualizações" (até a 1.4.0, a opção fica direto no botão direito). Se houver versão nova, ela pergunta, baixa, confere se o arquivo chegou inteiro
 e abre de novo sozinha, com as suas escolhas guardadas. Se a sua versão for a 1.2.0 ou anterior, troque o arquivo à mão desta vez:
 feche a Nix, substitua o `Nix.exe` pelo novo e abra.
 
@@ -44,22 +44,24 @@ Passe o mouse por cima da bolinha para ver os botões:
 | Setas | Muda de lugar. Arrastar a própria bolinha também. |
 | Seta para baixo | Minimiza: vira um ícone perto do relógio e volta com um clique, ou sozinha na próxima conversa. |
 
-O botão direito, na bolinha ou no ícone, abre o menu. "Fechar a Nix" desliga o programa de vez, e aí ela não percebe mais
+O botão direito, na bolinha ou no ícone, mostra quatro opções: Minimizar, Trancar, Menu e Fechar a Nix. "Fechar a Nix" desliga o programa de vez, e aí ela não percebe mais
 as conversas até ser aberta de novo; no dia a dia, prefira minimizar. Dois cliques no `Nix.exe` com ela já aberta fazem a bolinha
 aparecer e se apresentar de novo. Um clique durante a entrada pula a apresentação.
 
-No mesmo menu:
+### O Menu
 
-- **Cor:** laranja, verde, azul, vermelho, roxo, rosa, branco, Dark ou Dark Orange. Vale para a bolinha, a entrada, o guia, os
+![O Menu da Nix, com a cor Dark Orange e com a cor Dark Red](imagens/menu.png)
+
+- **Cor:** passe o mouse numa cor para ver como fica e clique para escolher. Vale para a bolinha, a entrada, o guia, os
   botões e o ícone perto do relógio. Só o ícone do arquivo `Nix.exe` continua laranja.
 - **Falar na apresentação:** vem desligado, e aí aparece só o texto. A voz pode dar retorno na caixa de som: o microfone ouve a
   apresentação e o Claude acha que foi você quem falou. Com fone de ouvido, isso não deve acontecer.
-- **Usar a voz natural:** fala com a gravação que vem no programa. Desligada, fala a voz em português do Windows.
+- **Voz natural:** fala com a gravação que vem no programa. Desligada, fala a voz em português do Windows.
 - **Voltar ao lugar e tamanho padrão:** no alto da tela, no centro.
 - **Como usar a Nix:** abre de novo o guia da primeira vez.
 - **Verificar atualizações:** procura uma versão nova nesta página do GitHub.
 
-![As nove cores: laranja, verde, azul, vermelho, roxo, rosa, branco, Dark e Dark Orange](imagens/cores.png)
+![As dez cores: laranja, verde, azul, vermelho, roxo, rosa, branco, Dark, Dark Orange e Dark Red](imagens/cores.png)
 
 ## Trocar o nome
 
@@ -89,7 +91,7 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
 5. Pergunte se ela quer que você se apresente com esse nome nas conversas. Se quiser, guarde essa preferência onde ela preferir
    (a memória ou o `CLAUDE.md` dela), com um texto como: "Me chamo <nome> para esta pessoa. Quando ela perguntar meu nome, respondo
    <nome>. Se ela perguntar que IA eu sou ou qual é o meu nome verdadeiro, respondo que sou o Claude, da Anthropic."
-6. Conte que existe a opção "Abrir junto com o Windows" no botão direito da bolinha e deixe a própria pessoa marcar, se quiser.
+6. Conte que existe a opção "Abrir junto com o Windows" no Menu (botão direito na bolinha) e deixe a própria pessoa ligar, se quiser.
 
 ## Como funciona
 

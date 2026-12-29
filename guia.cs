@@ -9,14 +9,91 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-// Uma opção que a pessoa pode ligar e desligar dentro do próprio guia.
+// Uma opção que a pessoa pode ligar e desligar no guia e no Menu.
 class Opcao
 {
     public string Nome; public Func<bool> Ligada; public Action Trocar;
     public float Posicao = -1;   // do botão deslizante: 0 desligado, 1 ligado
+    public void Andar(float dt)
+    {
+        float alvo = Ligada() ? 1 : 0;
+        Posicao = Posicao < 0 ? alvo : Posicao + (alvo - Posicao) * (1 - (float)Math.Exp(-dt / .07f));
+    }
 }
 
-unsafe class Guia : Form
+// A base das telinhas escuras: o guia e o Menu. Tudo é medido em pontos e escalado na hora de desenhar.
+abstract class Telinha : Form
+{
+    protected static readonly Color Fundo = Color.FromArgb(22, 22, 24), Claro = Color.FromArgb(245, 245, 247), Apagado = Color.FromArgb(174, 174, 182);
+    protected static Color Destaque { get { return Cor.Escolhida.Destaque; } }   // acompanha a cor da bolinha
+    protected float dpi = 1; protected Point mouse = new Point(-1, -1); Point pega; bool arrastando;
+
+    protected Telinha(string titulo)
+    {
+        Text = titulo; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None; BackColor = Fundo; TopMost = true; KeyPreview = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+    }
+
+    protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ClassStyle |= 0x20000; return p; } }   // sombra do Windows
+
+    // No meio da tela, e cabendo até em tela pequena
+    protected void Acomodar(float larg, float alt, Rectangle t)
+    {
+        dpi = Math.Max(.5f, GetDpiForWindow(Handle) / 96f);
+        dpi = Math.Min(dpi, Math.Min(t.Width / larg, t.Height / alt));
+        Bounds = new Rectangle(t.Left + (int)(t.Width - larg * dpi) / 2, t.Top + (int)(t.Height - alt * dpi) / 2, (int)(larg * dpi), (int)(alt * dpi));
+        int redonda = 2; DwmSetWindowAttribute(Handle, 33, ref redonda, 4);   // cantos redondos no Windows 11
+    }
+
+    protected Font Fonte(string nome, float tam) { return new Font(nome, tam * dpi, FontStyle.Regular, GraphicsUnit.Pixel); }
+    protected RectangleF Px(RectangleF r) { return new RectangleF(r.X * dpi, r.Y * dpi, r.Width * dpi, r.Height * dpi); }
+    protected PointF Mouse() { return new PointF(mouse.X / dpi, mouse.Y / dpi); }
+    protected static Color Mistura(Color a, Color b, float k) { return Color.FromArgb((int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k)); }
+
+    protected void Centro(Graphics g, string s, Font f, Color cor, RectangleF r) { Escrever(g, s, f, cor, r, StringAlignment.Center); }
+    protected void Esquerda(Graphics g, string s, Font f, Color cor, RectangleF r) { Escrever(g, s, f, cor, r, StringAlignment.Near); }
+    void Escrever(Graphics g, string s, Font f, Color cor, RectangleF r, StringAlignment lado)
+    {
+        using (var b = new SolidBrush(cor)) using (var m = new StringFormat { Alignment = lado, LineAlignment = StringAlignment.Center }) g.DrawString(s, f, b, Px(r), m);
+    }
+
+    // k: 0 desligado, 1 ligado. a: transparência
+    protected void DesenharInterruptor(Graphics g, float x, float y, float k, float a)
+    {
+        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.FromArgb(72, 72, 78), Destaque, k)))) using (var f = Icones.Arredondado(Px(new RectangleF(x, y, 42, 24)), 12 * dpi)) g.FillPath(b, f);
+        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.White, Cor.Escolhida.Tinta, k)))) g.FillEllipse(b, Px(new RectangleF(x + 3 + 18 * k, y + 3, 18, 18)));
+    }
+
+    protected void DesenharCor(Graphics g, Cor c, float x, float y, float raio, int alfa, bool escolhida)
+    {
+        RectangleF bola = Px(new RectangleF(x - raio, y - raio, raio * 2, raio * 2));
+        using (var b = new LinearGradientBrush(RectangleF.Inflate(bola, 1, 1), Color.FromArgb(alfa, c.Claro), Color.FromArgb(alfa, c.Escuro), 55f)) g.FillEllipse(b, bola);
+        if (!c.Fio.IsEmpty) using (var p = new Pen(Color.FromArgb(alfa, c.Fio), dpi)) g.DrawEllipse(p, bola);
+        if (!c.Vidro.IsEmpty)
+            using (var luz = new LinearGradientBrush(RectangleF.Inflate(bola, 2, 2), Color.FromArgb(0, c.Vidro), Color.FromArgb(alfa, c.Vidro), 45f))
+            {
+                luz.Blend = new Blend { Positions = new[] { 0, .45f, .8f, 1 }, Factors = new[] { 0, .15f, 1, 1 } };
+                using (var p = new Pen(luz, 2.4f * dpi)) g.DrawEllipse(p, RectangleF.Inflate(bola, -1.2f * dpi, -1.2f * dpi));
+            }
+        if (escolhida) using (var p = new Pen(Color.FromArgb(alfa, Claro), 2 * dpi)) g.DrawEllipse(p, Px(new RectangleF(x - 19, y - 19, 38, 38)));
+    }
+
+    protected abstract bool Clicavel(PointF m);
+    protected void Pegar(Point p) { arrastando = true; pega = p; }   // arrastar pelo fundo muda a telinha de lugar
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (arrastando) { Location = new Point(Left + e.X - pega.X, Top + e.Y - pega.Y); return; }
+        mouse = e.Location; Cursor = Clicavel(Mouse()) ? Cursors.Hand : Cursors.Default;
+    }
+    protected override void OnMouseUp(MouseEventArgs e) { arrastando = false; }
+    protected override void OnMouseLeave(EventArgs e) { mouse = new Point(-1, -1); }
+
+    [DllImport("user32.dll")] static extern int GetDpiForWindow(IntPtr h);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int qual, ref int valor, int tam);
+}
+
+unsafe class Guia : Telinha
 {
     class Pagina { public string Titulo, Texto, Nota; public Opcao[] Opcoes; public bool Cores; }
 
@@ -37,59 +114,44 @@ unsafe class Guia : Form
     }
 
     const float Larg = 720, Alt = 500, BolaY = 150, RaioBola = 60;
-    static readonly Color Fundo = Color.FromArgb(22, 22, 24), Claro = Color.FromArgb(245, 245, 247), Apagado = Color.FromArgb(174, 174, 182);
-    static Color Destaque { get { return Cor.Escolhida.Destaque; } }   // acompanha a cor da bolinha
 
     readonly List<Pagina> paginas = new List<Pagina>();
     readonly string frase; readonly Bola bola = new Bola(); readonly Suave suave = new Suave();
     readonly Timer relogio = new Timer { Interval = 15 };
     readonly System.Diagnostics.Stopwatch tempo = System.Diagnostics.Stopwatch.StartNew();
-    float dpi = 1, posicao; int atual; double ultimo, trocouEm;
+    float posicao; int atual; double ultimo, trocouEm;
     Bitmap folha; Font fTitulo, fTexto, fMenor, fLegenda, fNota;
-    Point mouse = new Point(-1, -1), pega; bool arrastando;
 
     readonly Action<int> mudarCor;
 
-    public Guia(string frase, Action<int> mudarCor, Opcao falar, Opcao natural, Opcao comWindows)
+    public Guia(string frase, Action<int> mudarCor, Opcao falar, Opcao natural, Opcao comWindows) : base("Nix: como usar")
     {
         this.frase = frase; this.mudarCor = mudarCor;
-        Text = "Nix: como usar"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
-        AutoScaleMode = AutoScaleMode.None; BackColor = Fundo; TopMost = true; KeyPreview = true;
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-
         Por(frase, "Eu apareço quando você conversa por voz com o Claude no computador e me mexo conforme ele fala.");
         Por("Só nas conversas", "Apareço quando a chamada começa e sumo quando ela termina. No resto do tempo, espero no ícone perto do relógio.");
-        Por("Passe o mouse em mim", "Aparecem os botões: cadeado, diminuir, aumentar, mudar de lugar e minimizar. Para ver mais opções, clique com o botão direito.");
+        Por("Passe o mouse em mim", "Aparecem os botões: cadeado, diminuir, aumentar, mudar de lugar e minimizar. Com o botão direito, você abre o Menu.");
         Por("Do seu tamanho, no seu lugar", "Me arraste para onde quiser e use a rodinha do mouse para mudar o tamanho. Eu guardo a sua escolha.");
-        Por("Da cor que você quiser", "Escolha uma cor. Para trocar depois, use o botão direito.");
+        Por("Da cor que você quiser", "Escolha uma cor. Para trocar depois, abra o Menu.");
         paginas[paginas.Count - 1].Cores = true;
         Por("Trave com o cadeado", "Assim eu não saio do lugar nem mudo de tamanho sem querer. Continuo reagindo à voz do mesmo jeito.");
-        Por("Com voz ou sem voz", "Eu me apresento no começo de cada chamada, só com o texto. Se quiser me ouvir, ligue a voz. Dá para mudar no botão direito.", falar, natural);
+        Por("Com voz ou sem voz", "Eu me apresento no começo de cada chamada, só com o texto. Se quiser me ouvir, ligue a voz. Dá para mudar no Menu.", falar, natural);
         paginas[paginas.Count - 1].Nota = "A voz pode dar retorno na caixa de som: o microfone ouve, e o Claude acha que é você. Com fone, não.";
         Por("Sempre por perto", "Ligue para eu abrir junto com o Windows, sem aparecer na tela. Sem isso, me abra depois de ligar o computador.", comWindows);
-        Por("Seu áudio fica com você", "Não gravo, não envio áudio e não gasto tokens: só leio o volume do app do Claude. Para rever este guia, use o botão direito.");
+        Por("Seu áudio fica com você", "Não gravo, não envio áudio e não gasto tokens: só leio o volume do app do Claude. Para rever este guia, abra o Menu.");
         relogio.Tick += delegate { Quadro(); };
     }
 
     void Por(string titulo, string texto, params Opcao[] opcoes) { paginas.Add(new Pagina { Titulo = titulo, Texto = texto, Opcoes = Array.FindAll(opcoes, o => o != null) }); }
 
-    protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ClassStyle |= 0x20000; return p; } }   // sombra do Windows
-
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        dpi = Math.Max(.5f, GetDpiForWindow(Handle) / 96f);
-        Rectangle t = Screen.PrimaryScreen.WorkingArea;
-        dpi = Math.Min(dpi, Math.Min(t.Width / Larg, t.Height / Alt));   // cabe até em tela pequena
-        Bounds = new Rectangle(t.Left + (int)(t.Width - Larg * dpi) / 2, t.Top + (int)(t.Height - Alt * dpi) / 2, (int)(Larg * dpi), (int)(Alt * dpi));
-        int redonda = 2; DwmSetWindowAttribute(Handle, 33, ref redonda, 4);   // cantos redondos no Windows 11
+        Acomodar(Larg, Alt, Screen.PrimaryScreen.WorkingArea);
         int n = 2 * (int)Math.Ceiling(RaioBola * dpi * 1.75f);
         folha = new Bitmap(n, n, PixelFormat.Format32bppPArgb);
         fTitulo = Fonte("Segoe UI Semibold", 25); fTexto = Fonte("Segoe UI", 15.5f); fMenor = Fonte("Segoe UI", 14); fNota = Fonte("Segoe UI", 12); fLegenda = Fonte("Segoe UI Semibold", 14.5f);
         relogio.Start();
     }
-
-    Font Fonte(string nome, float tam) { return new Font(nome, tam * dpi, FontStyle.Regular, GraphicsUnit.Pixel); }
 
     // ---- lugares na tela (em pontos; o desenho todo é escalado)
 
@@ -142,11 +204,7 @@ unsafe class Guia : Form
         posicao += (atual - posicao) * (1 - (float)Math.Exp(-dt / .11f));
         if (Math.Abs(atual - posicao) < .002f) posicao = atual;
         foreach (Pagina p in paginas)
-            foreach (Opcao o in p.Opcoes)
-            {
-                float alvo = o.Ligada() ? 1 : 0;
-                o.Posicao = o.Posicao < 0 ? alvo : o.Posicao + (alvo - o.Posicao) * (1 - (float)Math.Exp(-dt / .07f));
-            }
+            foreach (Opcao o in p.Opcoes) o.Andar(dt);
         cena = Cena.Misturar(CenaDa((int)posicao, agora - trocouEm), CenaDa(Math.Min(paginas.Count - 1, (int)posicao + 1), agora - trocouEm), posicao - (int)posicao);
         suave.Passo(cena.Pico, dt);
         BitmapData d = folha.LockBits(new Rectangle(0, 0, folha.Width, folha.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
@@ -218,15 +276,6 @@ unsafe class Guia : Form
         if (!Ultima) Centro(g, "Pular", fMenor, Pular.Contains(Mouse()) ? Claro : Color.FromArgb(132, 132, 140), Pular);
     }
 
-    RectangleF Px(RectangleF r) { return new RectangleF(r.X * dpi, r.Y * dpi, r.Width * dpi, r.Height * dpi); }
-    PointF Mouse() { return new PointF(mouse.X / dpi, mouse.Y / dpi); }
-    static Color Mistura(Color a, Color b, float k) { return Color.FromArgb((int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k)); }
-
-    void Centro(Graphics g, string s, Font f, Color cor, RectangleF r)
-    {
-        using (var b = new SolidBrush(cor)) using (var m = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString(s, f, b, Px(r), m);
-    }
-
     void DesenharSeta(Graphics g, int lado)
     {
         RectangleF r = Seta(lado); bool sobre = r.Contains(Mouse());
@@ -240,25 +289,14 @@ unsafe class Guia : Form
     {
         float w = g.MeasureString(o.Nome, fMenor).Width / dpi, x = centro - (w + 12 + 42) / 2, y = Chave(0, 1).Y + 8, k = Math.Max(0, o.Posicao);
         using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Claro))) g.DrawString(o.Nome, fMenor, b, Px(new RectangleF(x, y + 2, w + 8, 24)));
-        var c = new RectangleF(x + w + 12, y, 42, 24);
-        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.FromArgb(72, 72, 78), Destaque, k)))) using (var f = Icones.Arredondado(Px(c), 12 * dpi)) g.FillPath(b, f);
-        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.White, Cor.Escolhida.Tinta, k)))) g.FillEllipse(b, Px(new RectangleF(c.X + 3 + 18 * k, c.Y + 3, 18, 18)));
+        DesenharInterruptor(g, x + w + 12, y, k, a);
     }
 
     void DesenharAmostra(Graphics g, int i, float desvio, float a)
     {
         RectangleF r = Amostra(i); Cor c = Cor.Todas[i]; bool sobre = r.Contains(Mouse()), escolhida = i == Cor.Atual;
-        float raio = sobre ? 15.5f : 14, x = r.X + r.Width / 2 + desvio, y = r.Y + 20; int alfa = (int)(255 * a);
-        RectangleF bola = Px(new RectangleF(x - raio, y - raio, raio * 2, raio * 2));
-        using (var b = new LinearGradientBrush(RectangleF.Inflate(bola, 1, 1), Color.FromArgb(alfa, c.Claro), Color.FromArgb(alfa, c.Escuro), 55f)) g.FillEllipse(b, bola);
-        if (!c.Fio.IsEmpty) using (var p = new Pen(Color.FromArgb(alfa, c.Fio), dpi)) g.DrawEllipse(p, bola);
-        if (!c.Vidro.IsEmpty)
-            using (var luz = new LinearGradientBrush(RectangleF.Inflate(bola, 2, 2), Color.FromArgb(0, c.Vidro), Color.FromArgb(alfa, c.Vidro), 45f))
-            {
-                luz.Blend = new Blend { Positions = new[] { 0, .45f, .8f, 1 }, Factors = new[] { 0, .15f, 1, 1 } };
-                using (var p = new Pen(luz, 2.4f * dpi)) g.DrawEllipse(p, RectangleF.Inflate(bola, -1.2f * dpi, -1.2f * dpi));
-            }
-        if (escolhida) using (var p = new Pen(Color.FromArgb(alfa, Claro), 2 * dpi)) g.DrawEllipse(p, Px(new RectangleF(x - 19, y - 19, 38, 38)));
+        float x = r.X + r.Width / 2 + desvio; int alfa = (int)(255 * a);
+        DesenharCor(g, c, x, r.Y + 20, sobre ? 15.5f : 14, alfa, escolhida);
         Centro(g, c.Nome, fNota, Color.FromArgb(alfa, escolhida || sobre ? Claro : Apagado), new RectangleF(x - 42, r.Y + 42, 84, 18));
     }
 
@@ -289,7 +327,7 @@ unsafe class Guia : Form
 
     // ---- mouse e teclado
 
-    bool Clicavel(PointF m)
+    protected override bool Clicavel(PointF m)
     {
         if ((atual > 0 && Seta(-1).Contains(m)) || (!Ultima && (Seta(1).Contains(m) || Pular.Contains(m)))) return true;
         if ((Ultima && Comecar.Contains(m)) || OpcaoEm(m) != null || CorEm(m) >= 0) return true;
@@ -310,16 +348,9 @@ unsafe class Guia : Form
         else
         {
             for (int i = 0; i < paginas.Count; i++) if (Ponto(i).Contains(m)) { Ir(i); return; }
-            arrastando = true; pega = e.Location;   // arrastar pelo fundo muda a telinha de lugar
+            Pegar(e.Location);
         }
     }
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        if (arrastando) { Location = new Point(Left + e.X - pega.X, Top + e.Y - pega.Y); return; }
-        mouse = e.Location; Cursor = Clicavel(Mouse()) ? Cursors.Hand : Cursors.Default;
-    }
-    protected override void OnMouseUp(MouseEventArgs e) { arrastando = false; }
-    protected override void OnMouseLeave(EventArgs e) { mouse = new Point(-1, -1); }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         if (tempo.Elapsed.TotalSeconds - trocouEm > .25) Ir(atual + (e.Delta < 0 ? 1 : -1));
@@ -346,7 +377,4 @@ unsafe class Guia : Form
         }
         base.Dispose(tudo);
     }
-
-    [DllImport("user32.dll")] static extern int GetDpiForWindow(IntPtr h);
-    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int qual, ref int valor, int tam);
 }

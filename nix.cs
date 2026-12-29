@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 static class Programa
 {
@@ -97,6 +97,7 @@ class Cor
         new Cor { Nome = "Branco", Escuro = Color.FromArgb(200, 205, 217), Meio = Color.FromArgb(234, 237, 243), Claro = Color.FromArgb(255, 255, 255), Brilho = Color.FromArgb(255, 255, 255), Destaque = Color.FromArgb(234, 236, 242), Fio = Color.FromArgb(150, 155, 170) },
         new Cor { Nome = "Dark", Escuro = Color.FromArgb(14, 14, 18), Meio = Color.FromArgb(22, 22, 28), Claro = Color.FromArgb(92, 95, 110), Brilho = Color.FromArgb(150, 154, 172), Destaque = Color.FromArgb(112, 114, 128), Vidro = Color.FromArgb(124, 130, 154) },
         new Cor { Nome = "Dark Orange", Escuro = Color.FromArgb(8, 8, 11), Meio = Color.FromArgb(14, 14, 19), Claro = Color.FromArgb(88, 91, 106), Brilho = Color.FromArgb(150, 154, 172), Destaque = Color.FromArgb(255, 106, 5), Vidro = Color.FromArgb(255, 112, 20) },
+        new Cor { Nome = "Dark Red", Escuro = Color.FromArgb(2, 2, 3), Meio = Color.FromArgb(5, 5, 7), Claro = Color.FromArgb(56, 52, 60), Brilho = Color.FromArgb(128, 118, 128), Destaque = Color.FromArgb(226, 30, 48), Vidro = Color.FromArgb(255, 34, 48) },
     };
     public static int Atual;
     public static Cor Escolhida { get { return Todas[Atual]; } }
@@ -122,6 +123,8 @@ unsafe class Bola
 
     readonly float[] original = new float[T * T * 3], cor = new float[T * T * 3];
     int pintada = -1;             // a cor que está em "cor"
+    public int CorFixa = -1;      // o Menu mostra outra cor sem escolher; -1 usa a escolhida
+    int Qual { get { return CorFixa >= 0 ? CorFixa : Cor.Atual; } }
     double faseCor, faseRespiro, volta;
     float agito;                  // o quanto o "líquido" está mexido; demora a assentar depois da fala
     readonly float[] gota = new float[Gotas * 3];
@@ -162,9 +165,9 @@ unsafe class Bola
 
     void Pintar()
     {
-        pintada = Cor.Atual;
+        pintada = Qual;
         if (pintada == 0) { Array.Copy(original, cor, cor.Length); return; }
-        Cor c = Cor.Escolhida;
+        Cor c = Cor.Todas[Qual];
         for (int i = 0; i < cor.Length; i += 3)
         {
             float k = Math.Max(0, Math.Min(1, (original[i + 1] - VerdeEscuro) / (VerdeClaro - VerdeEscuro)));   // no laranja, quem muda do escuro ao claro é o canal verde
@@ -178,7 +181,7 @@ unsafe class Bola
     // gotas claras e escuras passeiam, como numa luminária de líquido. No silêncio, tudo volta ao degradê da imagem.
     public void Desenhar(uint* saida, int largura, int n, float raio, float nivel, float dt)
     {
-        if (pintada != Cor.Atual) Pintar();
+        if (pintada != Qual) Pintar();
         faseRespiro += dt * 2 * Math.PI / 5.0;               // uma respiração a cada 5 s
         agito += (Math.Min(1, nivel * 1.25f) - agito) * (1 - (float)Math.Exp(-dt / (nivel * 1.25f > agito ? .18f : 1.0f)));
         faseCor += dt * (.5 + 1.6 * agito);
@@ -196,9 +199,9 @@ unsafe class Bola
             gota[i * 3] = .55f * (float)Math.Sin(f); gota[i * 3 + 1] = .60f * (float)Math.Cos(f * .83 + i);
             gota[i * 3 + 2] = (i % 2 == 0 ? -.62f : .55f) * agito;     // puxa para o amarelo ou para o vermelho
         }
-        float luzR = Cor.Escolhida.Brilho.R, luzG = Cor.Escolhida.Brilho.G, luzB = Cor.Escolhida.Brilho.B;
-        Color fio = Cor.Escolhida.Fio; bool temFio = !fio.IsEmpty; float grossura = Math.Max(1.2f, R * .022f);
-        Color vidro = Cor.Escolhida.Vidro; bool temVidro = !vidro.IsEmpty; float dentro = Math.Max(3, R * (.3f + .16f * nivel));   // cresce com a voz
+        float luzR = Cor.Todas[Qual].Brilho.R, luzG = Cor.Todas[Qual].Brilho.G, luzB = Cor.Todas[Qual].Brilho.B;
+        Color fio = Cor.Todas[Qual].Fio; bool temFio = !fio.IsEmpty; float grossura = Math.Max(1.2f, R * .022f);
+        Color vidro = Cor.Todas[Qual].Vidro; bool temVidro = !vidro.IsEmpty; float dentro = Math.Max(3, R * (.3f + .16f * nivel));   // cresce com a voz
         float luz = .16f * nivel, escala = T / (2 * Alcance);
 
         fixed (float* c = cor, gs = gota)
@@ -585,7 +588,7 @@ unsafe class Janela : Camada
 
     readonly bool demo;
     public bool Escondida, ComGuia; public EventWaitHandle Chamar;
-    Guia guia;
+    Guia guia; Painel painel;
     readonly Bola bola = new Bola();
     readonly Sombra sombra = new Sombra();
     readonly Suave suave = new Suave();
@@ -626,25 +629,13 @@ unsafe class Janela : Camada
         var trancar = new MenuItem("Trancar", delegate { Trancar(); });
         menu.MenuItems.Add(alternar);
         menu.MenuItems.Add(trancar);
-        menu.MenuItems.Add(new MenuItem("Voltar ao lugar e tamanho padrão", delegate { EncerrarAbertura(tempo.Elapsed.TotalSeconds); centro = casa = LugarPadrao(); tamanhoAlvo = TamanhoPadrao; Guardar(); }));
-        var cores = new MenuItem("Cor");
-        for (int i = 0; i < Cor.Todas.Length; i++) { int qual = i; cores.MenuItems.Add(new MenuItem(Cor.Todas[i].Nome, delegate { MudarCor(qual); }) { RadioCheck = true }); }
-        menu.MenuItems.Add(cores);
-        var comWindows = new MenuItem("Abrir junto com o Windows", delegate { TrocarComWindows(); });
-        var falar = new MenuItem("Falar na apresentação (pode dar retorno na caixa de som)", delegate { comVoz = !comVoz; Guardar(); });
-        var natural = new MenuItem("Usar a voz natural", delegate { TrocarVoz(); });
-        if (!demo) { menu.MenuItems.Add(falar); menu.MenuItems.Add(natural); menu.MenuItems.Add(comWindows); menu.MenuItems.Add(new MenuItem("Como usar a Nix", delegate { AbrirGuia(false); })); }
-        if (!demo) { verificar = new MenuItem("Verificar atualizações", delegate { VerificarAtualizacao(); }); menu.MenuItems.Add(verificar); }
+        menu.MenuItems.Add(new MenuItem("Menu", delegate { AbrirPainel(); }));
         menu.MenuItems.Add("-");
         menu.MenuItems.Add(new MenuItem("Fechar a Nix", delegate { Close(); }));
         menu.Popup += delegate
         {
             alternar.Text = Visivel() ? "Minimizar" : "Mostrar agora";
             trancar.Text = trancada ? "Destrancar" : "Trancar";
-            for (int i = 0; i < Cor.Todas.Length; i++) cores.MenuItems[i].Checked = i == Cor.Atual;
-            falar.Checked = comVoz;
-            natural.Checked = UsaNatural; natural.Enabled = frase == FrasePadrao;
-            comWindows.Checked = ComWindows.Ligado("Nix");
             MenuVisivel.Vigiar();
         };
         ContextMenu = menu;
@@ -675,10 +666,8 @@ unsafe class Janela : Camada
     {
         if (guia != null) { guia.Activate(); return; }
         EncerrarAbertura(tempo.Elapsed.TotalSeconds);
-        guia = new Guia(frase, MudarCor,
-            new Opcao { Nome = "Falar na apresentação", Ligada = () => comVoz, Trocar = () => { comVoz = !comVoz; Guardar(); } },
-            frase == FrasePadrao ? new Opcao { Nome = "Voz natural", Ligada = () => vozNatural, Trocar = TrocarVoz } : null,
-            new Opcao { Nome = "Abrir junto com o Windows", Ligada = () => comWindowsLigado, Trocar = TrocarComWindows }) { Icon = icone.Icon };
+        comWindowsLigado = ComWindows.Ligado("Nix");
+        guia = new Guia(frase, MudarCor, OpcaoFalar(), OpcaoNatural(), OpcaoComWindows()) { Icon = icone.Icon };
         guia.FormClosed += delegate
         {
             guia = null; Guardar(); relogio.Interval = 15; descansarEm = tempo.Elapsed.TotalSeconds + 5;
@@ -687,12 +676,40 @@ unsafe class Janela : Camada
         guia.Show(); guia.Activate();
     }
 
+    Opcao OpcaoFalar() { return new Opcao { Nome = "Falar na apresentação", Ligada = () => comVoz, Trocar = () => { comVoz = !comVoz; Guardar(); } }; }
+    Opcao OpcaoNatural() { return frase == FrasePadrao ? new Opcao { Nome = "Voz natural", Ligada = () => vozNatural, Trocar = TrocarVoz } : null; }
+    Opcao OpcaoComWindows() { return new Opcao { Nome = "Abrir junto com o Windows", Ligada = () => comWindowsLigado, Trocar = TrocarComWindows }; }
+
+    // ---- Menu
+
+    static Linha ComChave(Opcao o, string nota) { return o == null ? null : new Linha { Nome = o.Nome, Nota = nota, Chave = o }; }
+
+    void AbrirPainel()
+    {
+        if (guia != null) { guia.Activate(); return; }
+        if (painel != null) { painel.Activate(); return; }
+        comWindowsLigado = ComWindows.Ligado("Nix"); recado = null;
+        double voltou = double.MinValue;
+        var padrao = new Linha { Nome = "Voltar ao lugar e tamanho padrão", Fazer = () => { VoltarAoPadrao(); voltou = tempo.Elapsed.TotalSeconds; }, Estado = () => tempo.Elapsed.TotalSeconds - voltou < 2.5 ? "Pronto" : null };
+        int r = (int)(RaioBase * Cresce * tamanho * dpi);
+        painel = new Painel(MudarCor, Screen.FromPoint(centro).WorkingArea, Visivel() ? new Rectangle(centro.X - r, centro.Y - r, 2 * r, 2 * r) : Rectangle.Empty,
+            demo ? new Linha[0] : new[] { ComChave(OpcaoFalar(), "Pode dar retorno na caixa de som"), ComChave(OpcaoNatural(), null), ComChave(OpcaoComWindows(), null) },
+            demo ? new[] { padrao } : new[] { padrao,
+                new Linha { Nome = "Como usar a Nix", Fazer = () => { painel.Close(); AbrirGuia(false); } },
+                new Linha { Nome = "Verificar atualizações", Fazer = VerificarAtualizacao, Estado = () => recado ?? "Versão " + Atualizador.Atual } }) { Icon = icone.Icon };
+        painel.FormClosed += delegate { painel = null; Guardar(); descansarEm = tempo.Elapsed.TotalSeconds + 5; };
+        painel.Show(); painel.Activate();
+    }
+
+    void VoltarAoPadrao() { EncerrarAbertura(tempo.Elapsed.TotalSeconds); centro = casa = LugarPadrao(); tamanhoAlvo = TamanhoPadrao; Guardar(); }
+
     void MudarCor(int qual)
     {
         Cor.Atual = qual; Guardar();   // a bolinha e o guia se pintam sozinhos no próximo quadro
         foreach (Gotinha g in rastro) g.Pintar();
         Icon antigo = icone.Icon; icone.Icon = CriarIcone();
         if (guia != null) guia.Icon = icone.Icon;
+        if (painel != null) painel.Icon = icone.Icon;
         if (antigo != null) DestroyIcon(antigo.Handle);
     }
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icone);
@@ -714,20 +731,21 @@ unsafe class Janela : Camada
 
     // ---- atualização
 
-    MenuItem verificar;
+    bool atualizando; string recado;   // o recado aparece na linha "Verificar atualizações" do Menu
     void VerificarAtualizacao()
     {
-        Ocupada("Procurando atualização...");
+        if (atualizando) return;
+        Ocupada("Procurando...");
         EmSegundoPlano(Atualizador.Procurar, v =>
         {
             Ocupada(null);
-            if (v.Numero <= Atualizador.Atual) { Avisar("Você já está com a versão mais nova da Nix (" + Atualizador.Atual + ")."); return; }
+            if (v.Numero <= Atualizador.Atual) { recado = "Você já tem a mais nova"; if (painel == null) Avisar("Você já está com a versão mais nova da Nix (" + Atualizador.Atual + ")."); return; }
             if (!Perguntar("Saiu a versão " + v.Numero + " da Nix. A sua é a " + Atualizador.Atual + ".\n\nAtualizar agora? Ela fecha e abre de novo sozinha, com as suas escolhas guardadas.")) return;
             Ocupada("Atualizando...");
             EmSegundoPlano(() => { Atualizador.Trocar(v); return v; }, pronta => { Guardar(); Atualizador.AbrirNova(); Close(); });
         });
     }
-    void Ocupada(string texto) { verificar.Enabled = texto == null; verificar.Text = texto ?? "Verificar atualizações"; }
+    void Ocupada(string texto) { atualizando = texto != null; recado = texto; }
 
     void EmSegundoPlano(Func<VersaoNova> trabalho, Action<VersaoNova> depois)
     {
@@ -1133,6 +1151,7 @@ unsafe class Janela : Camada
     {
         relogio.Stop(); ouvinte.Parar(); icone.Visible = false; icone.Dispose();
         if (guia != null) guia.Dispose();
+        if (painel != null) painel.Dispose();
         sombra.Dispose(); foreach (Gotinha g in rastro) g.Dispose();
         if (registro != null) registro.Dispose();
         base.OnFormClosed(e);
