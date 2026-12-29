@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.5.1.0")]
-[assembly: AssemblyFileVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.5.2.0")]
+[assembly: AssemblyFileVersion("1.5.2.0")]
 
 static class Programa
 {
@@ -779,6 +779,7 @@ unsafe class Janela : Camada
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         using (Process p = Process.GetCurrentProcess()) SetProcessWorkingSetSize(p.Handle, new IntPtr(-1), new IntPtr(-1));
     }
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);
 
     // Ao abrir o programa e em cada chamada nova. Sem "Falar na apresentação" ligado, aparece só o texto.
@@ -992,6 +993,8 @@ unsafe class Janela : Camada
         if (presenca <= 0)
         {
             if (naTela) { ShowWindow(Handle, 0); sombra.Sumir(); naTela = false; ouvinte.Atenta = false; Descansar(); }
+            // Ao abrir, o .NET mostra a janela antes do primeiro desenho: vazia, ela não aparece, mas segura os cliques no canto da tela.
+            else if (IsWindowVisible(Handle)) ShowWindow(Handle, 0);
             relogio.Interval = 400;   // sumida: quase não trabalha
             return;
         }

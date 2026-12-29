@@ -119,6 +119,8 @@ menos de processador e de 5 a 15 MB. Uma bolinha maior gasta mais.
 
 ## Criar o programa a partir do código
 
+Vai mexer no código, sozinho ou com uma IA? Comece pelo [CLAUDE.md](CLAUDE.md): ele diz onde está cada coisa.
+
 Baixe o repositório e abra o `compilar_nix.cmd`. Ele usa o compilador que já vem no Windows, sem instalar nada. Feche a Nix antes.
 `Nix.exe --demo` mostra uma fala simulada, para ver o movimento sem estar numa conversa.
 
