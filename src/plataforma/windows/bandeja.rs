@@ -20,6 +20,7 @@ pub fn barra_recriada() -> u32 {
 
 pub struct Bandeja {
     dados: NOTIFYICONDATAW,
+    cor: Option<usize>,
 }
 
 fn desenhar(cor: usize) -> HICON {
@@ -43,22 +44,34 @@ fn desenhar(cor: usize) -> HICON {
 }
 
 impl Bandeja {
-    pub fn nova(janela: HWND, cor: usize) -> Self {
+    pub fn nova(janela: HWND) -> Self {
         let mut dados = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: janela,
             uID: 1,
             uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
             uCallbackMessage: AVISO,
-            hIcon: desenhar(cor),
             ..Default::default()
         };
         for (d, l) in dados.szTip.iter_mut().zip("Nix".encode_utf16()) {
             *d = l;
         }
-        let b = Self { dados };
-        b.repor();
-        b
+        Self { dados, cor: None }
+    }
+    /// Ainda não aparece: falta `pintar` e `repor`.
+    pub fn icone(&self) -> HICON {
+        self.dados.hIcon
+    }
+    /// Devolve o ícone antigo, para ser solto quando ninguém mais usar.
+    pub fn pintar(&mut self, cor: usize) -> Option<HICON> {
+        if self.cor == Some(cor) {
+            return None;
+        }
+        self.cor = Some(cor);
+        let antigo = std::mem::replace(&mut self.dados.hIcon, desenhar(cor));
+        // SAFETY: troca o desenho do mesmo ícone.
+        let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &self.dados) };
+        Some(antigo)
     }
     pub fn repor(&self) {
         // SAFETY: a estrutura está completa e tem o tamanho certo.

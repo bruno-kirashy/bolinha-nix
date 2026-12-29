@@ -1,0 +1,153 @@
+# Nix, a bolinha que reage à voz do Claude
+
+> **Em desenvolvimento:** a versão em Rust ainda não foi lançada. Para usar a Nix hoje, baixe a versão em C#, a
+> [1.5.2](../../releases/tag/v1.5.2).
+
+![Oi, eu sou a Nix: a bolinha que ganha vida quando o Claude fala com você](imagens/capa.png)
+
+Uma bolinha que fica por cima da tela e ganha vida quando o Claude fala com você por voz, no app do Claude para
+Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido de uma luminária e, no silêncio, ela só respira.
+
+**Não gasta tokens.** O programa não usa IA. Ele só lê o medidor de volume que o Windows já mantém para o app do Claude: não grava,
+não transcreve e não envia áudio. Só usa a internet quando você clica em "Verificar atualizações".
+
+## Duas versões
+
+As duas têm a mesma aparência e as mesmas funções. Só uma fica aberta de cada vez.
+
+| | Rust | C# |
+|---|---|---|
+| Situação | a principal, onde entram as novidades | continua disponível |
+| Memória reservada | cerca de 3 MB | cerca de 28 MB |
+| Processador, falando (de um núcleo) | cerca de 4% | cerca de 5% |
+| Marca nas [versões](../../releases) | `rust-v...` | `v1.5.2` e, daqui em diante, `csharp-v...` |
+
+"Verificar atualizações" só procura versões da mesma família: a Nix em Rust nunca baixa a de C#, nem a de outro sistema. A parte
+comum da versão em Rust já está pronta para Linux, mas a Nix **ainda não funciona no Linux**.
+
+## Instalar
+
+Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador não funciona.
+
+1. Na página de [versões](../../releases), baixe o `Nix.exe` da versão mais nova que começa com `rust-v`.
+2. Crie uma pasta só para ele, por exemplo `Documentos\Nix`, e coloque o arquivo lá. Evite `Arquivos de Programas`: ali o Windows
+   não deixa a Nix guardar o lugar e o tamanho dela.
+3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
+   nele, clique em "Mais informações" e depois em "Executar assim mesmo". Se preferir, crie o seu a partir do código (veja abaixo).
+4. Na primeira vez, um guia rápido mostra o que ela faz. Depois do "Começar", ela passeia pela tela, se apresenta e vai para o alto,
+   no centro. Depois só aparece durante as conversas por voz. Se você mudar o
+   lugar ou o tamanho, ela guarda o seu.
+
+**Abrir junto com o Windows (recomendado):** clique com o botão direito na bolinha ou no ícone perto do relógio, abra o
+"Menu" e ligue "Abrir junto com o Windows". Ela inicia escondida no ícone, sem passear pela tela nem falar, e aparece quando você começa uma conversa por voz. Sem
+isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o arquivo de pasta, desligue e ligue a opção de novo.
+
+**Desinstalar:** no Menu, desligue "Abrir junto com o Windows". Depois, no botão direito, escolha "Fechar a Nix" e apague a pasta.
+
+**Atualizar:** botão direito, "Menu", "Verificar atualizações". Se houver versão nova, o aviso aparece ali mesmo.
+Clique de novo, e ela baixa, confere se o arquivo chegou inteiro e abre a nova sozinha, com as suas escolhas guardadas.
+
+**Vindo da versão em C#:** feche a Nix, troque o `Nix.exe` pelo novo na mesma pasta e abra. As escolhas continuam. Se você mudar de pasta,
+ligue de novo "Abrir junto com o Windows".
+
+## Usar
+
+![Duas telas do guia da primeira vez](imagens/guia.png)
+
+Passe o mouse por cima da bolinha para ver os botões:
+
+| Botão | O que faz |
+|---|---|
+| Cadeado | Tranca: ela não sai do lugar nem muda de tamanho sem querer. Continua reagindo à voz. |
+| − e + | Diminui e aumenta. A rodinha do mouse em cima dela também. |
+| Setas | Muda de lugar. Arrastar a própria bolinha também. |
+| Seta para baixo | Minimiza: vira um ícone perto do relógio e volta com um clique, ou sozinha na próxima conversa. |
+
+O botão direito, na bolinha ou no ícone, mostra quatro opções: Minimizar, Trancar, Menu e Fechar a Nix. "Fechar a Nix" desliga o programa de vez, e aí ela não percebe mais
+as conversas até ser aberta de novo; no dia a dia, prefira minimizar. Dois cliques no `Nix.exe` com ela já aberta fazem a bolinha
+aparecer e se apresentar de novo. Um clique durante a entrada pula a apresentação.
+
+### O Menu
+
+![O Menu da Nix, com a cor Dark Orange e com a cor Dark Red](imagens/menu.png)
+
+- **Cor:** passe o mouse numa cor para ver como fica e clique para escolher. Vale para a bolinha, a entrada, o guia, os
+  botões e o ícone perto do relógio. Só o ícone do arquivo `Nix.exe` continua laranja.
+- **Falar na apresentação:** vem desligado, e aí aparece só o texto. A voz pode dar retorno na caixa de som: o microfone ouve a
+  apresentação e o Claude acha que foi você quem falou. Com fone de ouvido, isso não deve acontecer.
+- **Voz natural:** fala com a gravação que vem no programa. Desligada, fala a voz em português do Windows.
+- **Voltar ao lugar e tamanho padrão:** no alto da tela, no centro.
+- **Como usar a Nix:** abre de novo o guia da primeira vez.
+- **Verificar atualizações:** procura uma versão nova nesta página do GitHub.
+
+![As dez cores: laranja, verde, azul, vermelho, roxo, rosa, branco, Dark, Dark Orange e Dark Red](imagens/cores.png)
+
+## Trocar o nome
+
+Na mesma pasta do `Nix.exe`, crie um arquivo `apresentacao.txt` (salvo em UTF-8):
+
+```
+Oi, eu sou a Nix
+Oi! Eu sou a Nics.
+```
+
+A primeira linha é o texto que aparece na tela. A segunda é opcional: a mesma frase escrita do jeito que se fala, para a voz
+pronunciar certo. A voz natural é uma gravação que só diz "Oi, eu sou a Nix"; com outra frase, fala a voz em português do próprio
+Windows. Sem ela, aparece só o texto.
+
+## Instalar com a ajuda do Claude
+
+Mande para o Claude, no app do computador (aba Code), o link deste repositório e peça: "instale a bolinha para mim seguindo o README".
+
+### Para o Claude que está ajudando na instalação
+
+Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
+
+1. Pergunte com que nome ela quer chamar a assistente. Se ela não tiver escolhido nenhum, use "Claude".
+2. Mostre de onde vem o arquivo, o tamanho e a pasta de destino, e só baixe o `Nix.exe` da página de versões depois do "sim" dela.
+3. Crie o `apresentacao.txt` com esse nome. Com o nome Claude, por exemplo: `Oi, eu sou o Claude`.
+4. Peça para a própria pessoa abrir o `Nix.exe` com dois cliques.
+5. Pergunte se ela quer que você se apresente com esse nome nas conversas. Se quiser, guarde essa preferência onde ela preferir
+   (a memória ou o `CLAUDE.md` dela), com um texto como: "Me chamo <nome> para esta pessoa. Quando ela perguntar meu nome, respondo
+   <nome>. Se ela perguntar que IA eu sou ou qual é o meu nome verdadeiro, respondo que sou o Claude, da Anthropic."
+6. Conte que existe a opção "Abrir junto com o Windows" no Menu (botão direito na bolinha) e deixe a própria pessoa ligar, se quiser.
+
+## Como funciona
+
+- **Conversa por voz:** a bolinha aparece quando o app do Claude está com o microfone e o alto-falante abertos ao mesmo tempo, e some
+  uns 3 segundos depois que um deles fecha.
+- **Só o som do Claude:** cada programa tem o próprio medidor de volume no Windows. Música, vídeos e jogos em outros programas não
+  mexem com ela. Exceção: um vídeo tocado no navegador que fica dentro do app do Claude, durante uma conversa, deve mexer.
+- **Apresentação:** acontece quando você abre o programa e em cada chamada nova. Não acontece quando ela abre junto com o Windows nem
+  quando você só desliga e liga o microfone.
+
+### Quanto ela consome
+
+Valores aproximados, com a bolinha no tamanho padrão, num Intel Core i5-10400F (6 núcleos, 12 threads):
+
+| Situação | Processador (de um núcleo) | Memória reservada |
+|---|---|---|
+| Minimizada | menos de 1% | cerca de 3 MB |
+| Na tela, falando | cerca de 4% | cerca de 3 MB |
+| Falando, com o Menu aberto | cerca de 5% | cerca de 10 MB |
+
+O Gerenciador de Tarefas mostra números menores de processador, porque divide por todas as threads. Uma bolinha maior gasta mais.
+
+## Criar o programa a partir do código
+
+Vai mexer no código, sozinho ou com uma IA? Comece pelo [CLAUDE.md](CLAUDE.md): ele diz onde está cada coisa.
+
+Com o [Rust](https://rust-lang.org) instalado, rode `cargo build --release`. O programa sai em `target/release/nix.exe`.
+`Nix.exe --demo` mostra uma fala simulada, para ver o movimento sem estar numa conversa.
+
+## Licença
+
+O código é aberto, com a [licença MIT](LICENSE): você pode usar, mudar e distribuir, mantendo o aviso com o crédito de
+[bruno-kirashy](https://github.com/bruno-kirashy).
+
+A licença não vale para a gravação `recursos/voz.wav`, que também vai dentro do `Nix.exe`: ela é a voz do app do Claude. Se for distribuir a sua
+própria versão, troque a gravação por outra.
+
+---
+
+Projeto independente, sem ligação oficial com a Anthropic. Claude é uma marca da Anthropic.

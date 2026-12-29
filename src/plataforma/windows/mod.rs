@@ -1,26 +1,35 @@
 //! A Nix no Windows: abre uma vez só, cria a janela da bolinha e entrega cliques e tempo para a `App`.
 mod bandeja;
 mod camada;
+mod fala;
+mod inicio;
+mod internet;
 mod menu;
 mod som;
+mod telinha;
 
 use crate::nucleo::app::{Acao, App, Opcoes};
+use crate::nucleo::atualizar::{self, Baixar};
 use crate::nucleo::imagem::Imagem;
-use crate::nucleo::sistema::{Camada, Seta, Sistema, Tela};
+use crate::nucleo::sistema::{Camada, Peso, Seta, Sistema, Tela};
 use crate::nucleo::som::Som;
+use crate::nucleo::voz::{Narrar, Wav};
 use bandeja::Bandeja;
 use camada::Janelinha;
 use std::cell::RefCell;
+use std::ops::Range;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+use telinha::JanelaDaTelinha;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint};
 use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{HSTRING, PCWSTR, w};
 
 static SOM: Som = Som::novo();
 const ANIMAR: usize = 1;
@@ -31,12 +40,18 @@ pub struct Win {
     gotas: Vec<Option<Janelinha>>,
     ritmo: u32,
     seta: Seta,
+    bandeja: Bandeja,
+    telinha: Option<JanelaDaTelinha>,
+    programa: PathBuf,
+    /// O nome dela na lista do que abre junto com o Windows.
+    inicio: &'static str,
+    /// O Windows toca direto da memória: o som precisa ficar guardado até acabar.
+    tocando: Wav,
 }
 
 struct Nix {
     app: App,
     win: Win,
-    bandeja: Bandeja,
     tempo: Instant,
     /// Outra Nix foi aberta e pediu para esta aparecer.
     chamar: HANDLE,
@@ -55,19 +70,31 @@ fn com<R>(f: impl FnOnce(&mut Nix, f64) -> R) -> Option<R> {
 }
 
 pub fn rodar(op: Opcoes) {
-    let fim = if op.teste {
-        ".teste"
-    } else if op.demo {
-        ".demo"
-    } else {
-        ""
+    let fim = match (op.teste, op.demo) {
+        (true, _) => ".teste",
+        (_, true) => ".demo",
+        _ => "",
     };
     let nome = |s: &str| HSTRING::from(format!("{s}{fim}"));
     // SAFETY: chamadas comuns do Windows, todas nesta mesma linha de execução.
     unsafe {
         // Os mesmos nomes da versão em C#: as duas nunca ficam abertas ao mesmo tempo.
-        let _unica = CreateMutexW(None, true, &nome("Nix.Bolinha"));
-        let ja_aberta = GetLastError() == ERROR_ALREADY_EXISTS;
+        let abrir = || {
+            let m = CreateMutexW(None, true, &nome("Nix.Bolinha"));
+            (GetLastError() == ERROR_ALREADY_EXISTS, m)
+        };
+        let (mut ja_aberta, mut unica) = abrir();
+        // Depois de uma atualização, a antiga leva um instante para fechar.
+        for _ in 0..if op.atualizada { 150 } else { 0 } {
+            if !ja_aberta {
+                break;
+            }
+            if let Ok(m) = unica {
+                let _ = CloseHandle(m);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            (ja_aberta, unica) = abrir();
+        }
         let Ok(chamar) = CreateEventW(None, false, false, &nome("Nix.Bolinha.chamar")) else {
             return;
         };
@@ -79,24 +106,33 @@ pub fn rodar(op: Opcoes) {
         }
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         camada::registrar(Some(janela));
+        telinha::registrar();
+        let programa = std::env::current_exe().unwrap_or_default();
+        let este = programa.clone();
+        std::thread::spawn(move || atualizar::limpar(&este));
+        let bolinha = Janelinha::nova(true);
         let mut win = Win {
-            bolinha: Janelinha::nova(true),
+            bandeja: Bandeja::nova(bolinha.hwnd),
+            bolinha,
             sombra: Janelinha::nova(false),
             gotas: Vec::new(),
             ritmo: 0,
             seta: Seta::Normal,
+            telinha: None,
+            programa,
+            inicio: if op.teste || op.demo { "NixTeste" } else { "Nix" },
+            tocando: Wav::default(),
         };
-        let janela = win.bolinha.hwnd;
         if !op.demo {
             som::ouvir(&SOM);
         }
         let app = App::nova(&op, &SOM, &mut win);
-        let bandeja = Bandeja::nova(janela, app.ajustes.cor);
+        win.pintar_icone(app.ajustes.cor);
+        win.bandeja.repor();
         NIX.with(|n| {
             *n.borrow_mut() = Some(Nix {
                 app,
                 win,
-                bandeja,
                 tempo: Instant::now(),
                 chamar,
             })
@@ -136,12 +172,12 @@ extern "system" fn janela(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize), // clicar nela não tira o foco do outro programa
         WM_DESTROY => {
             // A sombra e as gotas também passam por aqui; só a bolinha fecha o programa.
-            if com(|n, _| (n.win.bolinha.hwnd == h).then(|| n.bandeja.tirar())).flatten().is_some() {
+            if com(|n, _| (n.win.bolinha.hwnd == h).then(|| n.win.bandeja.tirar())).flatten().is_some() {
                 // SAFETY: encerra o laço de mensagens desta linha.
                 unsafe { PostQuitMessage(0) };
             }
         }
-        _ if msg == bandeja::barra_recriada() => drop(com(|n, _| n.bandeja.repor())),
+        _ if msg == bandeja::barra_recriada() => drop(com(|n, _| n.win.bandeja.repor())),
         // SAFETY: repassa ao Windows o que não é nosso.
         _ => return unsafe { DefWindowProcW(h, msg, w, l) },
     }
@@ -162,12 +198,31 @@ fn abrir_menu(h: HWND) {
         match escolha {
             Some(Acao::Alternar) => n.app.alternar(agora, &mut n.win),
             Some(Acao::Trancar) => n.app.trancar(agora, &mut n.win),
+            Some(Acao::Menu) => n.app.abrir_menu(agora, &mut n.win),
             Some(Acao::Fechar) | None => {}
         }
     });
     if escolha == Some(Acao::Fechar) {
         // SAFETY: é a nossa janela, e a Nix não está em uso neste ponto.
         unsafe { drop(DestroyWindow(h)) };
+    }
+}
+
+fn monitor(x: i32, y: i32) -> MONITORINFO {
+    let mut i = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: só preenche a estrutura, com o tamanho certo.
+    let _ = unsafe { GetMonitorInfoW(MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST), &mut i) };
+    i
+}
+fn tela(r: RECT) -> Tela {
+    Tela {
+        x: r.left,
+        y: r.top,
+        l: r.right - r.left,
+        a: r.bottom - r.top,
     }
 }
 
@@ -180,19 +235,7 @@ impl Sistema for Win {
     }
 
     fn tela_de(&self, x: i32, y: i32) -> Tela {
-        let mut i = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: só preenche a estrutura, com o tamanho certo.
-        let _ = unsafe { GetMonitorInfoW(MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST), &mut i) };
-        let r = i.rcMonitor;
-        Tela {
-            x: r.left,
-            y: r.top,
-            l: r.right - r.left,
-            a: r.bottom - r.top,
-        }
+        tela(monitor(x, y).rcMonitor)
     }
 
     fn escala(&self) -> f32 {
@@ -261,22 +304,99 @@ impl Sistema for Win {
         }
     }
 
-    fn tocar(&mut self, wav: &'static [u8]) {
-        // SAFETY: o som é 'static, então continua no lugar até acabar de tocar.
-        let _ = unsafe { PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+    fn tocar(&mut self, wav: Wav) {
+        // SAFETY: o som anterior para antes de ser solto, e o novo fica guardado em `tocando` até o próximo.
+        unsafe {
+            let _ = PlaySoundW(None, None, SND_NODEFAULT);
+            self.tocando = wav;
+            let _ = PlaySoundW(PCWSTR(self.tocando.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+        }
     }
 
-    fn fonte(&self) -> Option<Vec<u8>> {
+    fn fonte(&self, peso: Peso) -> Option<Vec<u8>> {
+        let nome = match peso {
+            Peso::Normal => "segoeui.ttf",
+            Peso::Medio => "seguisb.ttf",
+            Peso::Negrito => "segoeuib.ttf",
+        };
         let windows = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
-        std::fs::read(windows.join(r"Fonts\segoeuib.ttf")).ok()
+        std::fs::read(windows.join("Fonts").join(nome)).ok()
     }
 
     fn pasta(&self) -> PathBuf {
-        std::env::current_exe().ok().and_then(|e| e.parent().map(Into::into)).unwrap_or_default()
+        self.programa.parent().map(Into::into).unwrap_or_default()
     }
 
     fn descansar(&mut self) {
         // SAFETY: pede ao Windows para recolher a memória que não está em uso.
         let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
+    }
+
+    fn area_livre(&self, x: i32, y: i32) -> (Tela, f32) {
+        let (mut dx, mut dy) = (96, 96);
+        // SAFETY: só preenche os números.
+        let _ = unsafe { GetDpiForMonitor(MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &mut dx, &mut dy) };
+        (tela(monitor(x, y).rcWork), dx as f32 / 96.0)
+    }
+    fn telinha_abrir(&mut self, titulo: &str, lugar: Tela) {
+        self.telinha = Some(JanelaDaTelinha::nova(titulo, lugar, self.bandeja.icone()));
+    }
+    fn telinha_desenhar(&mut self, img: &Imagem, linhas: Range<usize>) {
+        if let Some(t) = &mut self.telinha {
+            t.desenhar(img, linhas);
+        }
+    }
+    fn telinha_mover(&mut self, x: i32, y: i32) {
+        if let Some(t) = &self.telinha {
+            t.mover(x, y);
+        }
+    }
+    fn telinha_focar(&mut self) {
+        if let Some(t) = &self.telinha {
+            t.focar();
+        }
+    }
+    fn telinha_fechar(&mut self) {
+        self.telinha = None;
+    }
+
+    fn nome(&self) -> &'static str {
+        "Windows"
+    }
+    fn com_sistema(&self) -> bool {
+        inicio::ligado(self.inicio, &self.programa)
+    }
+    fn mudar_com_sistema(&mut self, ligar: bool) {
+        inicio::mudar(self.inicio, &self.programa, ligar);
+    }
+    fn pintar_icone(&mut self, cor: usize) {
+        if let Some(antigo) = self.bandeja.pintar(cor) {
+            if let Some(t) = &self.telinha {
+                t.pintar(self.bandeja.icone());
+            }
+            // SAFETY: ninguém mais usa o ícone antigo.
+            let _ = unsafe { DestroyIcon(antigo) };
+        }
+    }
+    fn narrador(&self) -> Narrar {
+        fala::narrar
+    }
+    fn internet(&self) -> Baixar {
+        internet::baixar
+    }
+    fn arquivo(&self) -> &'static str {
+        "Nix.exe"
+    }
+    fn programa(&self) -> PathBuf {
+        self.programa.clone()
+    }
+    fn abrir_pagina(&mut self, endereco: &str) {
+        // SAFETY: abre o endereço no navegador da pessoa.
+        unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(endereco), None, None, SW_SHOWNORMAL) };
+    }
+    fn reabrir(&mut self) {
+        let _ = std::process::Command::new(&self.programa).arg("--atualizada").spawn();
+        // SAFETY: pede à nossa janela para fechar, depois que este quadro terminar.
+        let _ = unsafe { PostMessageW(self.bolinha.hwnd, WM_CLOSE, None, None) };
     }
 }

@@ -1,6 +1,7 @@
 //! A entrada: nasce pequenininha na borda, dá voltas pela tela toda, chega ao meio, se apresenta e voa para o lugar dela.
 use super::sistema::Tela;
-use super::voz::Voz;
+use super::suave::fala_simulada;
+use super::voz::{Voz, Wav};
 use std::f64::consts::PI;
 
 const VARRE: f64 = 3.0;
@@ -30,6 +31,13 @@ fn macio(k: f64) -> f64 {
 }
 
 impl Abertura {
+    /// A voz do sistema demora um pouco para ficar pronta e chega depois.
+    pub fn por_voz(&mut self, voz: Voz) {
+        if self.fala_em.is_none() {
+            self.voz = Some(voz);
+        }
+    }
+
     pub fn nova(tela: Tela, casa: (i32, i32), tamanho_final: f32, voz: Option<Voz>) -> Self {
         Self {
             tela,
@@ -50,7 +58,7 @@ impl Abertura {
     }
 
     /// Devolve o som quando for a hora de tocar. `calada`: só o texto, sem a voz.
-    pub fn passo(&mut self, agora: f64, calada: bool) -> Option<&'static [u8]> {
+    pub fn passo(&mut self, agora: f64, calada: bool) -> Option<Wav> {
         let t = agora - *self.inicio.get_or_insert(agora);
         let (l, a) = (self.tela.l as f64, self.tela.a as f64);
         let (cx, cy) = (self.tela.x as f64 + l / 2.0, self.tela.y as f64 + a / 2.0);
@@ -73,9 +81,9 @@ impl Abertura {
             let q = (p / 0.65).min(1.0) - 1.0;
             self.tamanho = (0.60 + (meio - 0.60) * (1.0 + 2.2 * q * q * q + 1.2 * q * q)) as f32;
             let mut som = None;
-            if self.fala_em.is_none() && p > if self.voz.is_some() { 0.5 } else { 2.0 } {
+            if self.fala_em.is_none() && p > if self.voz.is_some() || calada { 0.5 } else { 2.0 } {
                 self.fala_em = Some(t);
-                som = self.voz.as_ref().filter(|_| !calada).map(|v| v.wav);
+                som = self.voz.as_mut().filter(|_| !calada).and_then(|v| v.wav.take());
                 self.soa = som.is_some();
             }
             let Some(fala_em) = self.fala_em else {
@@ -85,7 +93,7 @@ impl Abertura {
             let dura = self.voz.as_ref().filter(|_| self.soa).map_or(1.8, |v| v.duracao);
             self.apresentando = f < dura + 0.2;
             if f < dura {
-                self.pico = self.voz.as_ref().map_or(0.0, |v| v.pico_em(f - 0.06));
+                self.pico = self.voz.as_ref().map_or_else(|| fala_simulada(f), |v| v.pico_em(f - 0.06));
             }
             if f > dura + 0.5 {
                 self.voa_em = Some(t);

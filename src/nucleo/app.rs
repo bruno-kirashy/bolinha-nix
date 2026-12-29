@@ -6,14 +6,17 @@ use super::bola::{Bola, Sombra};
 use super::botoes::{self, Botao};
 use super::cor::TODAS;
 use super::imagem::{Imagem, Ret, arredondado};
-use super::sistema::{Camada, Seta, Sistema};
+use super::sistema::{Camada, Peso, Seta, Sistema, Tela};
 use super::som::Som;
 use super::suave::{Suave, aproximar, fala_simulada};
-use super::texto::Letra;
+use super::telinha::Telinha;
+use super::texto::{Lado, Letra};
 use super::voz::{GRAVADA, Voz};
 use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::mpsc::Receiver;
+use telinhas::Atualizacao;
 
 const RAIO_BASE: f32 = 75.0; // bolinha de 150 pontos de largura no tamanho normal
 const FOLGA: f32 = 110.0 / 75.0; // espaço em volta para ela crescer com a voz
@@ -32,6 +35,10 @@ pub struct Opcoes {
     pub teste: bool,
     /// Abre só no ícone perto do relógio.
     pub escondida: bool,
+    /// Mostra o guia da primeira vez.
+    pub guia: bool,
+    /// Acabou de ser trocada por esta versão: espera a antiga fechar.
+    pub atualizada: bool,
     /// Anota só números (volume e estado) para conferir a reação.
     pub registro: Option<std::path::PathBuf>,
 }
@@ -41,6 +48,7 @@ pub struct Opcoes {
 pub enum Acao {
     Alternar,
     Trancar,
+    Menu,
     Fechar,
 }
 
@@ -82,12 +90,24 @@ pub struct App {
     tranca: f32,
 
     frase: String,
+    /// Como a frase deve ser falada.
+    fala: String,
+    /// A voz do sistema ficando pronta, e se é para tocar assim que chegar.
+    voz_chegando: Option<(Receiver<Option<Vec<u8>>>, bool)>,
     abertura: Option<Abertura>,
     letra: Option<Letra>,
     legenda: f32,
     largura_da_frase: f32,
     rastro: Vec<Imagem>,
     caminho: VecDeque<(f64, (f32, f32))>,
+
+    /// O guia ou o Menu; só um de cada vez.
+    telinha: Option<Telinha>,
+    /// Quando o guia da primeira vez fechar, ela faz a entrada.
+    entrada_depois: bool,
+    com_sistema: bool,
+    voltou_em: f64,
+    atualizacao: Atualizacao,
 }
 
 fn suaviza(v: &mut f32, alvo: f32, dt: f32, tempo: f32, perto: f32) {
@@ -100,8 +120,10 @@ fn suaviza(v: &mut f32, alvo: f32, dt: f32, tempo: f32, perto: f32) {
 impl App {
     pub fn nova(op: &Opcoes, som: &'static Som, s: &mut dyn Sistema) -> Self {
         let pasta = s.pasta();
-        let ajustes = std::fs::read_to_string(pasta.join("ajustes.txt")).map(|t| Ajustes::ler(&t)).unwrap_or_default();
-        let frase = ajustes::frase(&std::fs::read_to_string(pasta.join("apresentacao.txt")).unwrap_or_default());
+        let guardados = std::fs::read_to_string(pasta.join("ajustes.txt"));
+        let primeira_vez = guardados.is_err();
+        let ajustes = guardados.map(|t| Ajustes::ler(&t)).unwrap_or_default();
+        let (frase, fala) = ajustes::frases(&std::fs::read_to_string(pasta.join("apresentacao.txt")).unwrap_or_default());
         let mut a = Self {
             som,
             demo: op.demo,
@@ -131,12 +153,19 @@ impl App {
             barra: 0.0,
             tranca: if ajustes.trancada { 1.0 } else { 0.0 },
             frase,
+            fala,
+            voz_chegando: None,
             abertura: None,
             letra: None,
             legenda: 0.0,
             largura_da_frase: 0.0,
             rastro: Vec::new(),
             caminho: VecDeque::new(),
+            telinha: None,
+            entrada_depois: false,
+            com_sistema: false,
+            voltou_em: f64::MIN,
+            atualizacao: Atualizacao::default(),
             ajustes,
         };
         a.medir();
@@ -145,6 +174,8 @@ impl App {
         a.casa = a.centro;
         if op.escondida {
             s.descansar();
+        } else if op.guia || (primeira_vez && !op.demo) {
+            a.abrir_guia(true, 0.0, s);
         } else {
             a.abrir(s);
         }
@@ -155,10 +186,11 @@ impl App {
     // ---- o que a pessoa pede
 
     /// As opções do botão direito, com o nome certo para o momento.
-    pub fn menu(&self, agora: f64) -> [(Acao, &'static str); 3] {
+    pub fn menu(&self, agora: f64) -> [(Acao, &'static str); 4] {
         [
             (Acao::Alternar, if self.visivel(agora) { "Minimizar" } else { "Mostrar agora" }),
             (Acao::Trancar, if self.ajustes.trancada { "Destrancar" } else { "Trancar" }),
+            (Acao::Menu, "Menu"),
             (Acao::Fechar, "Fechar a Nix"),
         ]
     }
@@ -187,6 +219,9 @@ impl App {
     }
 
     pub fn visivel(&self, agora: f64) -> bool {
+        if self.entrada_depois {
+            return false; // no guia da primeira vez, ela só aparece no fim, com a entrada
+        }
         self.pedido
             .unwrap_or(self.abertura.is_some() || self.demo || self.som.conversando() || agora < self.mostrar_ate)
     }
@@ -198,13 +233,22 @@ impl App {
         if self.abertura.is_some() {
             return;
         }
-        // A gravação só diz a frase padrão.
-        let voz = if self.frase == ajustes::FRASE_PADRAO { Voz::nova(GRAVADA) } else { None };
+        // A gravação só diz a frase padrão. Muda, ela ainda serve para a bolinha se mexer como quem fala.
+        let padrao = self.frase == ajustes::FRASE_PADRAO;
+        let voz = (padrao && (self.ajustes.voz_natural || !self.ajustes.com_voz)).then(|| Voz::nova(GRAVADA.into())).flatten();
+        if voz.is_none() && self.ajustes.com_voz {
+            self.narrar(false, s);
+        }
         let corpo = 20.0 * self.dpi;
-        self.letra = s.fonte().and_then(|f| Letra::nova(f, corpo));
+        self.letra = s.fonte(Peso::Negrito).and_then(Letra::nova).map(|l| l.com_corpo(corpo));
         self.largura_da_frase = self.letra.as_ref().map_or(0.0, |l| l.largura(&self.frase) + corpo * 0.33 + 22.0 * self.dpi);
         self.abertura = Some(Abertura::nova(s.tela_de(self.centro.0, self.centro.1), self.centro, self.ajustes.tamanho, voz));
-        self.rastro = (0..GOTAS)
+        self.rastro = (0..GOTAS).map(|_| Imagem::default()).collect();
+        self.pintar_rastro();
+    }
+
+    fn pintar_rastro(&mut self) {
+        self.rastro = (0..self.rastro.len())
             .map(|i| {
                 let n = ((44.0 - i as f32 * 3.6) * self.dpi) as usize;
                 let mut g = Imagem::nova(n, n);
@@ -271,7 +315,7 @@ impl App {
         if let Some(f) = arredondado(r, r.a / 2.0) {
             self.img.preencher(&f, FUNDO, 220.0 / 255.0 * self.legenda);
         }
-        letra.escrever(&mut self.img, &self.frase, r.x + r.l / 2.0, r.y + r.a / 2.0, BRANCO, self.legenda);
+        letra.escrever(&mut self.img, &self.frase, r.x + r.l / 2.0, r.y + r.a / 2.0, Lado::Meio, BRANCO, self.legenda);
     }
 
     // ---- ajustes
@@ -292,15 +336,6 @@ impl App {
             return;
         }
         self.ajustes.tamanho = (self.ajustes.tamanho * vezes).clamp(MENOR_TAMANHO, MAIOR_TAMANHO);
-        self.guardar(s);
-    }
-
-    #[allow(dead_code)] // para o Menu, que ainda não foi passado para o Rust
-    pub fn voltar_ao_padrao(&mut self, agora: f64, s: &mut dyn Sistema) {
-        self.encerrar_abertura(agora, s);
-        self.casa = self.lugar_padrao(s);
-        self.centro = self.casa;
-        self.ajustes.tamanho = TAMANHO_PADRAO;
         self.guardar(s);
     }
 
@@ -358,8 +393,14 @@ impl App {
     pub fn quadro(&mut self, agora: f64, s: &mut dyn Sistema) {
         let dt = (agora - self.ultimo).clamp(0.0, 0.1) as f32;
         self.ultimo = agora;
+        let bolinha = self.quadro_da_bolinha(agora, dt, s);
+        let telinha = self.quadro_da_telinha(agora, dt, s);
+        s.ritmo(bolinha.min(telinha));
+    }
 
-        if agora > self.descansar_em && self.abertura.is_none() && self.suave.nivel < 0.01 {
+    /// Devolve de quantos em quantos milésimos ela quer ser desenhada.
+    fn quadro_da_bolinha(&mut self, agora: f64, dt: f32, s: &mut dyn Sistema) -> u32 {
+        if agora > self.descansar_em && self.telinha.is_none() && self.abertura.is_none() && self.suave.nivel < 0.01 {
             self.descansar_em = f64::MAX;
             s.descansar();
         }
@@ -405,8 +446,7 @@ impl App {
                 self.som.atenta.store(false, Relaxed);
                 s.descansar();
             }
-            s.ritmo(400); // sumida: quase não trabalha
-            return;
+            return 400; // sumida: quase não trabalha
         }
 
         let alvo = self.ajustes.tamanho;
@@ -433,7 +473,6 @@ impl App {
         // Falando ou sendo mexida: cerca de 60 quadros por segundo. Só respirando: metade.
         let botoes_mudando = self.barra > 0.0 && (self.barra < 0.98 || (self.tranca > 0.0 && self.tranca < 1.0));
         let agitada = self.suave.nivel > 0.01 || pico > 0.005 || self.bola.mexendo() || self.presenca < 0.98 || mudando || self.pega.is_some() || botoes_mudando;
-        s.ritmo(if agitada { 15 } else { 30 });
 
         self.img.limpar();
         let (x0, raio) = ((self.img.larg - self.lado) / 2, self.raio() * (0.75 + 0.25 * self.presenca));
@@ -462,6 +501,7 @@ impl App {
             self.som.atenta.store(true, Relaxed);
         }
         self.mover_rastro(agora, s);
+        if agitada { 15 } else { 30 }
     }
 
     fn anotar(&mut self, agora: f64, conversa: bool, pico: f32) {
@@ -584,5 +624,6 @@ impl App {
     }
 }
 
+mod telinhas;
 #[cfg(test)]
 mod testes;
