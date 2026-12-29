@@ -1,8 +1,6 @@
 //! Uma imagem com transparência, no formato que Windows e Linux aceitam direto: `0xAARRGGBB`, com a transparência já aplicada.
 use super::cor::Rgb;
-use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, PixmapMut, Stroke, Transform,
-};
+use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, PixmapMut, Stroke, Transform};
 
 #[derive(Default)]
 pub struct Imagem {
@@ -29,22 +27,11 @@ impl Imagem {
     }
     fn tela(&mut self) -> PixmapMut<'_> {
         // SAFETY: um `Vec<u32>` são bytes contíguos, e `u8` não pede alinhamento.
-        let bytes = unsafe {
-            std::slice::from_raw_parts_mut(
-                self.pontos.as_mut_ptr().cast::<u8>(),
-                self.pontos.len() * 4,
-            )
-        };
+        let bytes = unsafe { std::slice::from_raw_parts_mut(self.pontos.as_mut_ptr().cast::<u8>(), self.pontos.len() * 4) };
         PixmapMut::from_bytes(bytes, self.larg as u32, self.alt as u32).expect("imagem vazia")
     }
     pub fn preencher(&mut self, forma: &Path, cor: Rgb, alfa: f32) {
-        self.tela().fill_path(
-            forma,
-            &tinta(cor, alfa),
-            FillRule::Winding,
-            Transform::identity(),
-            None,
-        );
+        self.tela().fill_path(forma, &tinta(cor, alfa), FillRule::Winding, Transform::identity(), None);
     }
     /// Traço de pontas redondas. `t` leva o desenho do ícone (centrado em 0,0) para o lugar dele.
     pub fn riscar(&mut self, forma: &Path, cor: Rgb, alfa: f32, grossura: f32, t: Transform) {
@@ -54,12 +41,10 @@ impl Imagem {
             line_join: LineJoin::Round,
             ..Default::default()
         };
-        self.tela()
-            .stroke_path(forma, &tinta(cor, alfa), &s, t, None);
+        self.tela().stroke_path(forma, &tinta(cor, alfa), &s, t, None);
     }
     pub fn preencher_em(&mut self, forma: &Path, cor: Rgb, alfa: f32, t: Transform) {
-        self.tela()
-            .fill_path(forma, &tinta(cor, alfa), FillRule::Winding, t, None);
+        self.tela().fill_path(forma, &tinta(cor, alfa), FillRule::Winding, t, None);
     }
     /// Mistura um ponto por cima do que já existe. `cobre`: 0 a 1.
     pub fn misturar(&mut self, x: i32, y: i32, cor: Rgb, cobre: f32) {
@@ -68,13 +53,8 @@ impl Imagem {
         }
         let p = &mut self.pontos[y as usize * self.larg + x as usize];
         let a = cobre.clamp(0.0, 1.0);
-        let canal = |desloca: u32, novo: f32| {
-            ((((*p >> desloca) & 255) as f32 * (1.0 - a) + novo * a + 0.5) as u32) << desloca
-        };
-        *p = canal(24, 255.0)
-            | canal(16, cor[0] as f32)
-            | canal(8, cor[1] as f32)
-            | canal(0, cor[2] as f32);
+        let canal = |desloca: u32, novo: f32| ((((*p >> desloca) & 255) as f32 * (1.0 - a) + novo * a + 0.5) as u32) << desloca;
+        *p = canal(24, 255.0) | canal(16, cor[0] as f32) | canal(8, cor[1] as f32) | canal(0, cor[2] as f32);
     }
 }
 
@@ -121,14 +101,7 @@ pub fn arredondado(r: Ret, raio: f32) -> Option<Path> {
     p.line_to(r.dir() - q, r.y);
     p.cubic_to(r.dir() - c, r.y, r.dir(), r.y + c, r.dir(), r.y + q);
     p.line_to(r.dir(), r.baixo() - q);
-    p.cubic_to(
-        r.dir(),
-        r.baixo() - c,
-        r.dir() - c,
-        r.baixo(),
-        r.dir() - q,
-        r.baixo(),
-    );
+    p.cubic_to(r.dir(), r.baixo() - c, r.dir() - c, r.baixo(), r.dir() - q, r.baixo());
     p.line_to(r.x + q, r.baixo());
     p.cubic_to(r.x + c, r.baixo(), r.x, r.baixo() - c, r.x, r.baixo() - q);
     p.line_to(r.x, r.y + q);

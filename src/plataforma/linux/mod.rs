@@ -13,8 +13,6 @@
 use crate::nucleo::app::Opcoes;
 
 pub fn rodar(_: Opcoes) {
-    eprintln!(
-        "A Nix ainda não funciona no Linux. A parte que falta está explicada em src/plataforma/linux/mod.rs."
-    );
+    eprintln!("A Nix ainda não funciona no Linux. A parte que falta está explicada em src/plataforma/linux/mod.rs.");
     std::process::exit(1);
 }

@@ -34,29 +34,16 @@ impl Default for Ajustes {
 impl Ajustes {
     /// `x;y;tamanho;trancada;com_voz;voz_natural;cor`. Arquivo estragado: vale o padrão.
     pub fn ler(texto: &str) -> Self {
-        let v: Vec<&str> = texto
-            .trim_start_matches('\u{feff}')
-            .split(';')
-            .map(str::trim)
-            .collect();
+        let v: Vec<&str> = texto.trim_start_matches('\u{feff}').split(';').map(str::trim).collect();
         let tentar = || -> Option<Self> {
             Some(Self {
                 lugar: Some((v.first()?.parse().ok()?, v.get(1)?.parse().ok()?)),
-                tamanho: v
-                    .get(2)?
-                    .parse::<f32>()
-                    .ok()
-                    .filter(|t| t.is_finite())?
-                    .clamp(MENOR_TAMANHO, MAIOR_TAMANHO),
+                tamanho: v.get(2)?.parse::<f32>().ok().filter(|t| t.is_finite())?.clamp(MENOR_TAMANHO, MAIOR_TAMANHO),
                 trancada: *v.get(3)? == "1",
                 // Até a 1.2 eram cinco campos e a voz vinha ligada sem a pessoa escolher: esses ajustes também começam mudos.
                 com_voz: v.len() > 5 && v[4] == "1",
                 voz_natural: v.get(5) != Some(&"0"),
-                cor: v
-                    .get(6)
-                    .and_then(|c| c.parse().ok())
-                    .filter(|c| *c < TODAS.len())
-                    .unwrap_or(0),
+                cor: v.get(6).and_then(|c| c.parse().ok()).filter(|c| *c < TODAS.len()).unwrap_or(0),
             })
         };
         tentar().unwrap_or_default()
@@ -73,20 +60,8 @@ impl Ajustes {
 
 /// A primeira linha de `apresentacao.txt` troca a frase da tela.
 pub fn frase(texto: &str) -> String {
-    let linha: String = texto
-        .trim_start_matches('\u{feff}')
-        .lines()
-        .next()
-        .unwrap_or("")
-        .trim()
-        .chars()
-        .take(80)
-        .collect();
-    if linha.is_empty() {
-        FRASE_PADRAO.into()
-    } else {
-        linha
-    }
+    let linha: String = texto.trim_start_matches('\u{feff}').lines().next().unwrap_or("").trim().chars().take(80).collect();
+    if linha.is_empty() { FRASE_PADRAO.into() } else { linha }
 }
 
 #[cfg(test)]
@@ -115,14 +90,7 @@ mod testes {
     fn aceita_arquivo_antigo_ou_estragado() {
         assert!(!Ajustes::ler("10;20;1.2;0;1").com_voz);
         assert_eq!(Ajustes::ler("10;20;1.2;0;1;1").cor, 0);
-        for ruim in [
-            "",
-            ";;;",
-            "a;b;c;d",
-            "1;2",
-            "1;2;NaN;0",
-            "99999999999;1;1;1",
-        ] {
+        for ruim in ["", ";;;", "a;b;c;d", "1;2", "1;2;NaN;0", "99999999999;1;1;1"] {
             assert_eq!(Ajustes::ler(ruim), Ajustes::default(), "{ruim}");
         }
         assert_eq!(Ajustes::ler("1;2;900;0;0;0;77").tamanho, MAIOR_TAMANHO);

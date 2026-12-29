@@ -61,10 +61,7 @@ impl Abertura {
             let e = 0.35 * k + 0.65 * macio(k);
             let raio = (1.0 - e).powf(0.75);
             let ang = 2.7 + e * 2.0 * PI * 1.9;
-            self.onde = (
-                (cx + ang.cos() * l * 0.45 * raio) as f32,
-                (cy + ang.sin() * a * 0.41 * raio) as f32,
-            );
+            self.onde = ((cx + ang.cos() * l * 0.45 * raio) as f32, (cy + ang.sin() * a * 0.41 * raio) as f32);
             self.tamanho = (0.10 + 0.50 * e) as f32;
             return None;
         }
@@ -85,11 +82,7 @@ impl Abertura {
                 return None;
             };
             let f = t - fala_em;
-            let dura = self
-                .voz
-                .as_ref()
-                .filter(|_| self.soa)
-                .map_or(1.8, |v| v.duracao);
+            let dura = self.voz.as_ref().filter(|_| self.soa).map_or(1.8, |v| v.duracao);
             self.apresentando = f < dura + 0.2;
             if f < dura {
                 self.pico = self.voz.as_ref().map_or(0.0, |v| v.pico_em(f - 0.06));
@@ -103,12 +96,9 @@ impl Abertura {
         let v = macio((t - voa_em) / VOO);
         let (hx, hy) = (self.casa.0 as f64, self.casa.1 as f64);
         let (mx, my) = ((cx + hx) / 2.0, (cy + hy) / 2.0 - a * 0.22);
-        let curva = |c: f64, m: f64, h: f64| {
-            ((1.0 - v) * (1.0 - v) * c + 2.0 * v * (1.0 - v) * m + v * v * h) as f32
-        };
+        let curva = |c: f64, m: f64, h: f64| ((1.0 - v) * (1.0 - v) * c + 2.0 * v * (1.0 - v) * m + v * v * h) as f32;
         self.onde = (curva(cx, mx, hx), curva(cy, my, hy));
-        self.tamanho =
-            self.tamanho_no_meio + (self.tamanho_final - self.tamanho_no_meio) * v as f32;
+        self.tamanho = self.tamanho_no_meio + (self.tamanho_final - self.tamanho_no_meio) * v as f32;
         self.acabou = t - voa_em >= VOO;
         None
     }

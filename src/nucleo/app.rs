@@ -28,6 +28,8 @@ const BRANCO: [u8; 3] = [255, 255, 255];
 pub struct Opcoes {
     /// Mostra a bolinha com uma fala simulada, sem precisar de conversa.
     pub demo: bool,
+    /// Convive com outra Nix aberta, para testar sem fechar a que está em uso.
+    pub teste: bool,
     /// Abre só no ícone perto do relógio.
     pub escondida: bool,
     /// Anota só números (volume e estado) para conferir a reação.
@@ -98,19 +100,12 @@ fn suaviza(v: &mut f32, alvo: f32, dt: f32, tempo: f32, perto: f32) {
 impl App {
     pub fn nova(op: &Opcoes, som: &'static Som, s: &mut dyn Sistema) -> Self {
         let pasta = s.pasta();
-        let ajustes = std::fs::read_to_string(pasta.join("ajustes.txt"))
-            .map(|t| Ajustes::ler(&t))
-            .unwrap_or_default();
-        let frase = ajustes::frase(
-            &std::fs::read_to_string(pasta.join("apresentacao.txt")).unwrap_or_default(),
-        );
+        let ajustes = std::fs::read_to_string(pasta.join("ajustes.txt")).map(|t| Ajustes::ler(&t)).unwrap_or_default();
+        let frase = ajustes::frase(&std::fs::read_to_string(pasta.join("apresentacao.txt")).unwrap_or_default());
         let mut a = Self {
             som,
             demo: op.demo,
-            registro: op
-                .registro
-                .as_ref()
-                .and_then(|p| std::fs::File::create(p).ok()),
+            registro: op.registro.as_ref().and_then(|p| std::fs::File::create(p).ok()),
             bola: Bola::default(),
             sombra: Sombra::default(),
             suave: Suave::default(),
@@ -162,22 +157,8 @@ impl App {
     /// As opções do botão direito, com o nome certo para o momento.
     pub fn menu(&self, agora: f64) -> [(Acao, &'static str); 3] {
         [
-            (
-                Acao::Alternar,
-                if self.visivel(agora) {
-                    "Minimizar"
-                } else {
-                    "Mostrar agora"
-                },
-            ),
-            (
-                Acao::Trancar,
-                if self.ajustes.trancada {
-                    "Destrancar"
-                } else {
-                    "Trancar"
-                },
-            ),
+            (Acao::Alternar, if self.visivel(agora) { "Minimizar" } else { "Mostrar agora" }),
+            (Acao::Trancar, if self.ajustes.trancada { "Destrancar" } else { "Trancar" }),
             (Acao::Fechar, "Fechar a Nix"),
         ]
     }
@@ -206,12 +187,8 @@ impl App {
     }
 
     pub fn visivel(&self, agora: f64) -> bool {
-        self.pedido.unwrap_or(
-            self.abertura.is_some()
-                || self.demo
-                || self.som.conversando()
-                || agora < self.mostrar_ate,
-        )
+        self.pedido
+            .unwrap_or(self.abertura.is_some() || self.demo || self.som.conversando() || agora < self.mostrar_ate)
     }
 
     // ---- entrada
@@ -222,35 +199,16 @@ impl App {
             return;
         }
         // A gravação só diz a frase padrão.
-        let voz = if self.frase == ajustes::FRASE_PADRAO {
-            Voz::nova(GRAVADA)
-        } else {
-            None
-        };
+        let voz = if self.frase == ajustes::FRASE_PADRAO { Voz::nova(GRAVADA) } else { None };
         let corpo = 20.0 * self.dpi;
         self.letra = s.fonte().and_then(|f| Letra::nova(f, corpo));
-        self.largura_da_frase = self.letra.as_ref().map_or(0.0, |l| {
-            l.largura(&self.frase) + corpo * 0.33 + 22.0 * self.dpi
-        });
-        self.abertura = Some(Abertura::nova(
-            s.tela_de(self.centro.0, self.centro.1),
-            self.centro,
-            self.ajustes.tamanho,
-            voz,
-        ));
+        self.largura_da_frase = self.letra.as_ref().map_or(0.0, |l| l.largura(&self.frase) + corpo * 0.33 + 22.0 * self.dpi);
+        self.abertura = Some(Abertura::nova(s.tela_de(self.centro.0, self.centro.1), self.centro, self.ajustes.tamanho, voz));
         self.rastro = (0..GOTAS)
             .map(|i| {
                 let n = ((44.0 - i as f32 * 3.6) * self.dpi) as usize;
                 let mut g = Imagem::nova(n, n);
-                Bola::default().desenhar(
-                    &mut g,
-                    0,
-                    n,
-                    n as f32 / 2.0 - 1.0,
-                    0.0,
-                    0.0,
-                    self.ajustes.cor,
-                );
+                Bola::default().desenhar(&mut g, 0, n, n as f32 / 2.0 - 1.0, 0.0, 0.0, self.ajustes.cor);
                 g
             })
             .collect();
@@ -295,18 +253,9 @@ impl App {
                 p = (p.0 + (q.0 - p.0) * f, p.1 + (q.1 - p.1) * f);
             }
             let longe = (p.0 - onde.0).hypot(p.1 - onde.1);
-            let opacidade = self.presenca
-                * (longe / (self.raio() + 12.0 * self.dpi)).min(1.0)
-                * 0.32
-                * (1.0 - i as f32 / GOTAS as f32);
+            let opacidade = self.presenca * (longe / (self.raio() + 12.0 * self.dpi)).min(1.0) * 0.32 * (1.0 - i as f32 / GOTAS as f32);
             let meio = gota.larg as f32 / 2.0;
-            s.mostrar(
-                Camada::Gota(i),
-                gota,
-                (p.0 - meio) as i32,
-                (p.1 - meio) as i32,
-                opacidade,
-            );
+            s.mostrar(Camada::Gota(i), gota, (p.0 - meio) as i32, (p.1 - meio) as i32, opacidade);
         }
     }
 
@@ -322,14 +271,7 @@ impl App {
         if let Some(f) = arredondado(r, r.a / 2.0) {
             self.img.preencher(&f, FUNDO, 220.0 / 255.0 * self.legenda);
         }
-        letra.escrever(
-            &mut self.img,
-            &self.frase,
-            r.x + r.l / 2.0,
-            r.y + r.a / 2.0,
-            BRANCO,
-            self.legenda,
-        );
+        letra.escrever(&mut self.img, &self.frase, r.x + r.l / 2.0, r.y + r.a / 2.0, BRANCO, self.legenda);
     }
 
     // ---- ajustes
@@ -353,6 +295,7 @@ impl App {
         self.guardar(s);
     }
 
+    #[allow(dead_code)] // para o Menu, que ainda não foi passado para o Rust
     pub fn voltar_ao_padrao(&mut self, agora: f64, s: &mut dyn Sistema) {
         self.encerrar_abertura(agora, s);
         self.casa = self.lugar_padrao(s);
@@ -387,47 +330,27 @@ impl App {
     fn lugar_do_botao(&self, i: usize) -> Ret {
         // O cadeado acompanha a ponta da barra: desliza do canto para o meio e volta.
         let b = self.lugar_da_barra(if i == 0 { self.tranca } else { 0.0 });
-        Ret::novo(
-            b.x + 4.0 * self.dpi + i as f32 * self.lado_b(),
-            b.y + 2.0 * self.dpi,
-            self.lado_b(),
-            self.lado_b(),
-        )
+        Ret::novo(b.x + 4.0 * self.dpi + i as f32 * self.lado_b(), b.y + 2.0 * self.dpi, self.lado_b(), self.lado_b())
     }
 
     fn medir(&mut self) {
         self.lado = self.lado_certo();
-        let frase = if self.abertura.is_some() {
-            2 * (self.largura_da_frase / 2.0 + 1.0) as usize
-        } else {
-            0
-        };
+        let frase = if self.abertura.is_some() { 2 * (self.largura_da_frase / 2.0 + 1.0) as usize } else { 0 };
         let barra = 2 * ((5.0 * self.lado_b() + 12.0 * self.dpi) / 2.0).ceil() as usize;
-        let alt = (self.lado as f32 / 2.0 + self.raio() * CRESCE + self.lado_b() + 9.0 * self.dpi)
-            .ceil() as usize;
-        self.img
-            .redimensionar(self.lado.max(frase).max(barra), self.lado.max(alt));
+        let alt = (self.lado as f32 / 2.0 + self.raio() * CRESCE + self.lado_b() + 9.0 * self.dpi).ceil() as usize;
+        self.img.redimensionar(self.lado.max(frase).max(barra), self.lado.max(alt));
     }
 
     /// A bolinha e os botões ficam sempre inteiros dentro da tela.
     fn dentro_da_tela(&self, c: (i32, i32), s: &dyn Sistema) -> (i32, i32) {
         let t = s.tela_de(c.0, c.1);
-        let r = self
-            .raio()
-            .max((5.0 * self.lado_b() + 12.0 * self.dpi) / 2.0)
-            .ceil() as i32;
+        let r = self.raio().max((5.0 * self.lado_b() + 12.0 * self.dpi) / 2.0).ceil() as i32;
         let (cima, baixo) = (self.raio() as i32, (self.img.alt - self.lado / 2) as i32);
-        (
-            c.0.min(t.x + t.l - r).max(t.x + r),
-            c.1.min(t.y + t.a - baixo).max(t.y + cima),
-        )
+        (c.0.min(t.x + t.l - r).max(t.x + r), c.1.min(t.y + t.a - baixo).max(t.y + cima))
     }
 
     fn canto(&self) -> (i32, i32) {
-        (
-            self.centro.0 - (self.img.larg / 2) as i32,
-            self.centro.1 - (self.lado / 2) as i32,
-        )
+        (self.centro.0 - (self.img.larg / 2) as i32, self.centro.1 - (self.lado / 2) as i32)
     }
 
     // ---- um quadro da animação
@@ -500,51 +423,21 @@ impl App {
         }
 
         self.ver_mouse(agora, s);
-        let quer_barra =
-            self.abertura.is_none() && (self.pega.is_some() || agora - self.mouse_visto_em < 0.5);
-        aproximar(
-            &mut self.barra,
-            if quer_barra { 1.0 } else { 0.0 },
-            dt,
-            0.08,
-        );
+        let quer_barra = self.abertura.is_none() && (self.pega.is_some() || agora - self.mouse_visto_em < 0.5);
+        aproximar(&mut self.barra, if quer_barra { 1.0 } else { 0.0 }, dt, 0.08);
         if !quer_barra && self.barra < 0.02 {
             self.barra = 0.0;
         }
-        suaviza(
-            &mut self.tranca,
-            if self.ajustes.trancada { 1.0 } else { 0.0 },
-            dt,
-            0.11,
-            0.004,
-        );
+        suaviza(&mut self.tranca, if self.ajustes.trancada { 1.0 } else { 0.0 }, dt, 0.11, 0.004);
 
         // Falando ou sendo mexida: cerca de 60 quadros por segundo. Só respirando: metade.
-        let botoes_mudando =
-            self.barra > 0.0 && (self.barra < 0.98 || (self.tranca > 0.0 && self.tranca < 1.0));
-        let agitada = self.suave.nivel > 0.01
-            || pico > 0.005
-            || self.bola.mexendo()
-            || self.presenca < 0.98
-            || mudando
-            || self.pega.is_some()
-            || botoes_mudando;
+        let botoes_mudando = self.barra > 0.0 && (self.barra < 0.98 || (self.tranca > 0.0 && self.tranca < 1.0));
+        let agitada = self.suave.nivel > 0.01 || pico > 0.005 || self.bola.mexendo() || self.presenca < 0.98 || mudando || self.pega.is_some() || botoes_mudando;
         s.ritmo(if agitada { 15 } else { 30 });
 
         self.img.limpar();
-        let (x0, raio) = (
-            (self.img.larg - self.lado) / 2,
-            self.raio() * (0.75 + 0.25 * self.presenca),
-        );
-        self.bola.desenhar(
-            &mut self.img,
-            x0,
-            self.lado,
-            raio,
-            self.suave.nivel,
-            dt,
-            self.ajustes.cor,
-        );
+        let (x0, raio) = ((self.img.larg - self.lado) / 2, self.raio() * (0.75 + 0.25 * self.presenca));
+        self.bola.desenhar(&mut self.img, x0, self.lado, raio, self.suave.nivel, dt, self.ajustes.cor);
         if self.barra > 0.0 {
             self.desenhar_botoes();
         }
@@ -558,13 +451,7 @@ impl App {
 
         let desce = self.sombra.desenhar(self.bola.raio_atual);
         let n = (self.sombra.img.larg / 2) as i32;
-        s.mostrar(
-            Camada::Sombra,
-            &self.sombra.img,
-            self.centro.0 - n,
-            self.centro.1 - n + desce,
-            self.presenca,
-        );
+        s.mostrar(Camada::Sombra, &self.sombra.img, self.centro.0 - n, self.centro.1 - n + desce, self.presenca);
         let (x, y) = self.canto();
         s.mostrar(Camada::Bolinha, &self.img, x, y, self.presenca + 0.02);
         // De tempos em tempos volta para a frente, para nenhuma outra janela "sempre por cima" cobri-la.
@@ -578,11 +465,7 @@ impl App {
     }
 
     fn anotar(&mut self, agora: f64, conversa: bool, pico: f32) {
-        if let Some(f) = self
-            .registro
-            .as_mut()
-            .filter(|_| agora >= self.proximo_registro)
-        {
+        if let Some(f) = self.registro.as_mut().filter(|_| agora >= self.proximo_registro) {
             self.proximo_registro = agora + 0.1;
             let _ = writeln!(
                 f,
@@ -601,11 +484,7 @@ impl App {
         let b = self.lugar_da_barra(0.0);
         let na_bola = dx * dx + dy * dy < self.raio() * self.raio();
         // Com os botões à mostra, o caminho até eles também conta, para não sumirem no meio.
-        let na_barra = self.barra > 0.1
-            && x >= b.x - 6.0
-            && x <= b.dir() + 6.0
-            && y >= self.lado as f32 / 2.0
-            && y <= b.baixo() + 6.0;
+        let na_barra = self.barra > 0.1 && x >= b.x - 6.0 && x <= b.dir() + 6.0 && y >= self.lado as f32 / 2.0 && y <= b.baixo() + 6.0;
         if na_bola || na_barra {
             self.mouse_visto_em = self.mouse_visto_em.max(agora);
         }
@@ -617,9 +496,7 @@ impl App {
             return;
         }
         for (i, b) in botoes::TODOS.into_iter().enumerate() {
-            if (i == 0 || (!self.ajustes.trancada && self.tranca < 0.4))
-                && self.lugar_do_botao(i).tem(x, y)
-            {
+            if (i == 0 || (!self.ajustes.trancada && self.tranca < 0.4)) && self.lugar_do_botao(i).tem(x, y) {
                 self.sobre = Some(b);
             }
         }
@@ -633,22 +510,13 @@ impl App {
         let cor = &TODAS[self.ajustes.cor];
         for (i, botao) in botoes::TODOS.into_iter().enumerate() {
             let q = self.lugar_do_botao(i);
-            let a = self.barra
-                * if i == 0 {
-                    1.0
-                } else {
-                    (1.0 - self.tranca * 2.5).max(0.0)
-                };
+            let a = self.barra * if i == 0 { 1.0 } else { (1.0 - self.tranca * 2.5).max(0.0) };
             if a <= 0.0 {
                 continue;
             }
             let aceso = self.sobre == Some(botao) || (self.pega.is_some() && botao == Botao::Mover);
-            let no_limite = (botao == Botao::Menor && self.ajustes.tamanho <= MENOR_TAMANHO)
-                || (botao == Botao::Maior && self.ajustes.tamanho >= MAIOR_TAMANHO);
-            if aceso
-                && let Some(luz) =
-                    arredondado(Ret::novo(q.x + 1.0, q.y + 1.0, q.l - 2.0, q.a - 2.0), q.l)
-            {
+            let no_limite = (botao == Botao::Menor && self.ajustes.tamanho <= MENOR_TAMANHO) || (botao == Botao::Maior && self.ajustes.tamanho >= MAIOR_TAMANHO);
+            if aceso && let Some(luz) = arredondado(Ret::novo(q.x + 1.0, q.y + 1.0, q.l - 2.0, q.a - 2.0), q.l) {
                 self.img.preencher(&luz, cor.destaque, a);
             }
             let tinta = if aceso { cor.tinta() } else { BRANCO };

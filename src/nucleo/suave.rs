@@ -10,14 +10,9 @@ pub struct Suave {
 
 impl Suave {
     pub fn passo(&mut self, pico: f32, dt: f32) {
-        let db = if pico > 1e-6 {
-            20.0 * pico.log10()
-        } else {
-            -120.0
-        };
+        let db = if pico > 1e-6 { 20.0 * pico.log10() } else { -120.0 };
         let alvo = ((db + 42.0) / 42.0).clamp(0.0, 1.0);
-        self.env +=
-            (alvo - self.env) * (1.0 - (-dt / if alvo > self.env { 0.045 } else { 0.20 }).exp());
+        self.env += (alvo - self.env) * (1.0 - (-dt / if alvo > self.env { 0.045 } else { 0.20 }).exp());
         const W: f32 = 17.0; // mola sem balanço
         for _ in 0..2 {
             let h = dt / 2.0;

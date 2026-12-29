@@ -12,25 +12,10 @@ pub enum Botao {
     Minimizar,
 }
 
-pub const TODOS: [Botao; 5] = [
-    Botao::Cadeado,
-    Botao::Menor,
-    Botao::Maior,
-    Botao::Mover,
-    Botao::Minimizar,
-];
+pub const TODOS: [Botao; 5] = [Botao::Cadeado, Botao::Menor, Botao::Maior, Botao::Mover, Botao::Minimizar];
 
 /// Cada desenho é centrado em (0, 0) e tem cerca de 14 pontos de largura.
-pub fn desenhar(
-    img: &mut Imagem,
-    b: Botao,
-    trancada: bool,
-    cor: Rgb,
-    alfa: f32,
-    cx: f32,
-    cy: f32,
-    dpi: f32,
-) {
+pub fn desenhar(img: &mut Imagem, b: Botao, trancada: bool, cor: Rgb, alfa: f32, cx: f32, cy: f32, dpi: f32) {
     let t = Transform::from_row(dpi, 0.0, 0.0, dpi, cx, cy);
     let mut p = PathBuilder::new();
     let mut linha = |pontos: &[(f32, f32)]| {

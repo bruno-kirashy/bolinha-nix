@@ -38,19 +38,9 @@ impl Letra {
         for c in texto.chars() {
             let g = f.glyph_id(c);
             x += antes.replace(g).map_or(0.0, |a| f.kern(a, g));
-            if let Some(d) = self
-                .fonte
-                .outline_glyph(g.with_scale_and_position(self.escala, point(x, y)))
-            {
+            if let Some(d) = self.fonte.outline_glyph(g.with_scale_and_position(self.escala, point(x, y))) {
                 let b = d.px_bounds();
-                d.draw(|px, py, cobre| {
-                    img.misturar(
-                        b.min.x as i32 + px as i32,
-                        b.min.y as i32 + py as i32,
-                        cor,
-                        cobre * alfa,
-                    )
-                });
+                d.draw(|px, py, cobre| img.misturar(b.min.x as i32 + px as i32, b.min.y as i32 + py as i32, cor, cobre * alfa));
             }
             x += f.h_advance(g);
         }
