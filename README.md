@@ -42,7 +42,8 @@ Com o Menu aberto, a Rust pode ocupar por um tempo mais memória do que a C# (17
 **Atualizações:** cada uma só procura versões da própria família. Nas [versões](../../releases), a marca da Rust começa com `rust-v` e a da C#, com
 `csharp-v` (até a 1.5.2, só `v`).
 
-**Linux:** a parte comum da versão em Rust já está pronta, mas a Nix **ainda não funciona no Linux**.
+**Linux:** a parte comum da versão em Rust já está pronta, mas a Nix **ainda não funciona no Linux**. Quer ajudar?
+[Veja como continuar o projeto](#continuar-o-projeto).
 
 ## Instalar
 
@@ -150,6 +151,25 @@ Vai mexer no código, sozinho ou com uma IA? Comece pelo [CLAUDE.md](CLAUDE.md):
 
 Com o [Rust](https://rust-lang.org) instalado, rode `cargo build --release`. O programa sai em `target/release/nix.exe`.
 `Nix.exe --demo` mostra uma fala simulada, para ver o movimento sem estar numa conversa.
+
+## Continuar o projeto
+
+**Procura-se quem leve a Nix para o Linux.** A versão em Rust já foi pensada para isso: o desenho, as cores, os movimentos, o Menu e o guia
+são os mesmos para os dois sistemas e já compilam para Linux. Falta a parte que conversa com o sistema, como a janela transparente, o
+volume do app do Claude e o ícone perto do relógio.
+
+| Quero mexer em... | Comece pela branch |
+|---|---|
+| Linux, em Rust | [rust-linux-dev](../../tree/rust-linux-dev): a lista do que falta está em [src/plataforma/linux/mod.rs](../../blob/rust-linux-dev/src/plataforma/linux/mod.rs) |
+| Windows, em Rust | [rust-windows-dev](../../tree/rust-windows-dev) |
+| Windows, em C# | [csharp-dev](../../tree/csharp-dev) |
+
+1. Faça uma cópia do projeto na sua conta (botão "Fork"), com todas as branches.
+2. Trabalhe a partir da branch certa. O `CLAUDE.md` de cada uma diz onde está cada coisa, para você ou para a sua IA.
+3. Envie um pull request para essa mesma branch, contando o que mudou e como testou.
+
+Toda mudança passa pela aprovação de [bruno-kirashy](https://github.com/bruno-kirashy) antes de entrar aqui. Para uma ideia grande, abra antes uma
+[issue](../../issues) para combinar.
 
 ## Licença
 
