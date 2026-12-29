@@ -26,29 +26,17 @@ impl Voz {
         }
         let mut picos: Vec<f32> = dados
             .chunks(bloco)
-            .map(|b| {
-                b.chunks_exact(2)
-                    .map(|a| (i16::from_le_bytes([a[0], a[1]]) as f32 / 32768.0).abs())
-                    .fold(0.0, f32::max)
-            })
+            .map(|b| b.chunks_exact(2).map(|a| (i16::from_le_bytes([a[0], a[1]]) as f32 / 32768.0).abs()).fold(0.0, f32::max))
             .collect();
         // A voz termina em silêncio: não esperar por ele.
         while picos.len() > 1 && picos.last().is_some_and(|p| *p < 0.02) {
             picos.pop();
         }
         let duracao = picos.len() as f64 * PASSO;
-        Some(Self {
-            wav,
-            picos,
-            duracao,
-        })
+        Some(Self { wav, picos, duracao })
     }
 
     pub fn pico_em(&self, t: f64) -> f32 {
-        if t < 0.0 {
-            0.0
-        } else {
-            self.picos.get((t / PASSO) as usize).copied().unwrap_or(0.0)
-        }
+        if t < 0.0 { 0.0 } else { self.picos.get((t / PASSO) as usize).copied().unwrap_or(0.0) }
     }
 }

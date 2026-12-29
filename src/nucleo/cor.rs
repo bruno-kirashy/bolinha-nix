@@ -4,6 +4,7 @@
 pub type Rgb = [u8; 3];
 
 pub struct Cor {
+    #[allow(dead_code)] // para o Menu, que ainda não foi passado para o Rust
     pub nome: &'static str,
     pub escuro: Rgb,
     pub meio: Rgb,
@@ -17,14 +18,7 @@ pub struct Cor {
     pub vidro: Option<Rgb>,
 }
 
-const fn cor(
-    nome: &'static str,
-    escuro: Rgb,
-    meio: Rgb,
-    claro: Rgb,
-    brilho: Rgb,
-    destaque: Rgb,
-) -> Cor {
+const fn cor(nome: &'static str, escuro: Rgb, meio: Rgb, claro: Rgb, brilho: Rgb, destaque: Rgb) -> Cor {
     Cor {
         nome,
         escuro,
@@ -59,16 +53,10 @@ impl Cor {
     }
     /// Desenhos por cima do destaque: escuros quando ele é claro demais.
     pub fn tinta(&self) -> Rgb {
-        if self.luz() > 0.6 {
-            [34, 34, 38]
-        } else {
-            [255, 255, 255]
-        }
+        if self.luz() > 0.6 { [34, 34, 38] } else { [255, 255, 255] }
     }
     /// `k`: 0 no tom escuro, 1 no claro. Curva macia, sem faixa marcada no meio.
     pub fn tom(&self, k: f32, canal: usize) -> f32 {
-        (1.0 - k) * (1.0 - k) * self.escuro[canal] as f32
-            + 2.0 * k * (1.0 - k) * self.meio[canal] as f32
-            + k * k * self.claro[canal] as f32
+        (1.0 - k) * (1.0 - k) * self.escuro[canal] as f32 + 2.0 * k * (1.0 - k) * self.meio[canal] as f32 + k * k * self.claro[canal] as f32
     }
 }

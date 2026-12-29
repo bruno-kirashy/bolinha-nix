@@ -36,12 +36,7 @@ impl Sistema for Falso {
         self.mouse
     }
     fn tela_de(&self, _: i32, _: i32) -> Tela {
-        Tela {
-            x: 0,
-            y: 0,
-            l: 1920,
-            a: 1080,
-        }
+        Tela { x: 0, y: 0, l: 1920, a: 1080 }
     }
     fn escala(&self) -> f32 {
         1.0
@@ -72,7 +67,7 @@ impl Sistema for Falso {
         self.tocou += 1;
     }
     fn fonte(&self) -> Option<Vec<u8>> {
-        None
+        std::env::var_os("NIX_FONTE").and_then(|f| std::fs::read(f).ok())
     }
     fn pasta(&self) -> PathBuf {
         self.pasta.clone()
@@ -98,14 +93,7 @@ fn com(nome: &str, ajustes: &str, escondida: bool) -> (App, Falso, &'static Som)
     let mut s = Falso::novo(nome);
     std::fs::write(s.pasta.join("ajustes.txt"), ajustes).unwrap();
     let som = som();
-    let a = App::nova(
-        &Opcoes {
-            escondida,
-            ..Default::default()
-        },
-        som,
-        &mut s,
-    );
+    let a = App::nova(&Opcoes { escondida, ..Default::default() }, som, &mut s);
     (a, s, som)
 }
 
@@ -147,11 +135,7 @@ fn conversa_faz_aparecer_reagir_e_sumir() {
     let parada = a.bola.raio_atual;
     som.guardar_pico(0.5);
     let t = passar(&mut a, &mut s, t, 11.0);
-    assert!(
-        a.bola.raio_atual > parada * 1.15,
-        "{} contra {parada}",
-        a.bola.raio_atual
-    );
+    assert!(a.bola.raio_atual > parada * 1.15, "{} contra {parada}", a.bola.raio_atual);
     som.guardar_pico(0.0);
     let t = passar(&mut a, &mut s, t, 13.0);
     assert!((a.bola.raio_atual / parada - 1.0).abs() < 0.04);
@@ -177,10 +161,7 @@ fn botoes_arraste_e_cadeado() {
     assert!(a.barra > 0.9);
     let clicar = |a: &mut App, s: &mut Falso, i: usize, t: f64| {
         let (q, c) = (a.lugar_do_botao(i), a.canto());
-        s.mouse = (
-            c.0 + (q.x + q.l / 2.0) as i32,
-            c.1 + (q.y + q.a / 2.0) as i32,
-        );
+        s.mouse = (c.0 + (q.x + q.l / 2.0) as i32, c.1 + (q.y + q.a / 2.0) as i32);
         a.apertar(t, s);
         a.soltar(s);
         passar(a, s, t, t + 0.6)
@@ -225,11 +206,7 @@ fn botoes_arraste_e_cadeado() {
 fn todas_as_cores_e_tamanhos_desenham_sem_erro() {
     for cor in 0..TODAS.len() {
         for tamanho in ["0.400", "0.750", "2.000"] {
-            let (mut a, mut s, som) = com(
-                &format!("cor{cor}-{tamanho}"),
-                &format!("700;500;{tamanho};0;0;1;{cor}"),
-                true,
-            );
+            let (mut a, mut s, som) = com(&format!("cor{cor}-{tamanho}"), &format!("700;500;{tamanho};0;0;1;{cor}"), true);
             som.saida_fechou.store(false, Relaxed);
             som.conversando.store(true, Relaxed);
             som.guardar_pico(0.9);
@@ -238,4 +215,32 @@ fn todas_as_cores_e_tamanhos_desenham_sem_erro() {
             assert!(s.tem(Camada::Bolinha));
         }
     }
+}
+
+/// Grava as telas em PAM (com transparência), para olhar: `NIX_FOTOS=<pasta> NIX_FONTE=<letra.ttf> cargo test fotos -- --ignored`
+#[test]
+#[ignore = "só para olhar o resultado"]
+fn fotos() {
+    let pasta = PathBuf::from(std::env::var_os("NIX_FOTOS").expect("diga a pasta em NIX_FOTOS"));
+    let foto = |a: &App, nome: &str| {
+        let mut f = format!("P7\nWIDTH {}\nHEIGHT {}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", a.img.larg, a.img.alt).into_bytes();
+        for p in &a.img.pontos {
+            let k = |d: u32| ((p >> d & 255) * 255).checked_div(p >> 24).unwrap_or(0) as u8;
+            f.extend([k(16), k(8), k(0), (p >> 24) as u8]);
+        }
+        std::fs::write(pasta.join(nome), f).unwrap();
+    };
+    let (mut a, mut s, _) = com("fotos", "960;500;0.750;0;0;1;0", false);
+    let t = passar(&mut a, &mut s, 0.0, 4.6);
+    foto(&a, "1-apresentacao.pam");
+    let t = passar(&mut a, &mut s, t, 9.0);
+    s.mouse = a.centro;
+    let t = passar(&mut a, &mut s, t, 10.0);
+    let (q, c) = (a.lugar_do_botao(3), a.canto());
+    s.mouse = (c.0 + (q.x + q.l / 2.0) as i32, c.1 + (q.y + q.a / 2.0) as i32);
+    let t = passar(&mut a, &mut s, t, 10.2);
+    foto(&a, "2-botoes.pam");
+    a.trancar(t, &mut s);
+    passar(&mut a, &mut s, t, 11.0);
+    foto(&a, "3-trancada.pam");
 }
