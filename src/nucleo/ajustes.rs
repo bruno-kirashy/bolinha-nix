@@ -58,10 +58,15 @@ impl Ajustes {
     }
 }
 
-/// A primeira linha de `apresentacao.txt` troca a frase da tela.
-pub fn frase(texto: &str) -> String {
-    let linha: String = texto.trim_start_matches('\u{feff}').lines().next().unwrap_or("").trim().chars().take(80).collect();
-    if linha.is_empty() { FRASE_PADRAO.into() } else { linha }
+/// `apresentacao.txt`: a primeira linha troca a frase da tela; a segunda, se houver, é como ela deve ser falada.
+pub fn frases(texto: &str) -> (String, String) {
+    let mut linhas = texto.trim_start_matches('\u{feff}').lines().map(|l| l.trim().chars().take(80).collect::<String>());
+    let frase = linhas.next().filter(|l| !l.is_empty());
+    let Some(frase) = frase else {
+        return (FRASE_PADRAO.into(), FRASE_PADRAO.into());
+    };
+    let fala = linhas.next().filter(|l| !l.is_empty()).unwrap_or_else(|| frase.clone());
+    (frase, fala)
 }
 
 #[cfg(test)]
@@ -99,8 +104,14 @@ mod testes {
 
     #[test]
     fn frase_da_apresentacao() {
-        assert_eq!(frase(""), FRASE_PADRAO);
-        assert_eq!(frase("  Oi, eu sou o Claude \nfala"), "Oi, eu sou o Claude");
-        assert_eq!(frase(&"é".repeat(200)).chars().count(), 80);
+        let duas = |t: &str| {
+            let (a, b) = frases(t);
+            (a.to_string(), b.to_string())
+        };
+        let par = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(duas(""), par(FRASE_PADRAO, FRASE_PADRAO));
+        assert_eq!(duas("  Oi, eu sou o Claude \r\nOi, eu sou o Clód"), par("Oi, eu sou o Claude", "Oi, eu sou o Clód"));
+        assert_eq!(duas("Oi\n  "), par("Oi", "Oi"));
+        assert_eq!(frases(&"é".repeat(200)).0.chars().count(), 80);
     }
 }

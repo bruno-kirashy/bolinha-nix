@@ -46,6 +46,27 @@ impl Imagem {
     pub fn preencher_em(&mut self, forma: &Path, cor: Rgb, alfa: f32, t: Transform) {
         self.tela().fill_path(forma, &tinta(cor, alfa), FillRule::Winding, t, None);
     }
+    /// Põe outra imagem por cima, com o canto dela em (x, y). O que passar da borda não aparece.
+    pub fn por_cima(&mut self, outra: &Imagem, x: i32, y: i32, alfa: f32) {
+        let forca = (alfa.clamp(0.0, 1.0) * 256.0) as u32;
+        for (j, linha) in outra.pontos.chunks_exact(outra.larg.max(1)).enumerate() {
+            let y = y + j as i32;
+            if y < 0 || y as usize >= self.alt {
+                continue;
+            }
+            let destino = &mut self.pontos[y as usize * self.larg..][..self.larg];
+            for (i, p) in linha.iter().enumerate() {
+                let x = x + i as i32;
+                if *p == 0 || x < 0 || x as usize >= destino.len() {
+                    continue;
+                }
+                let d = &mut destino[x as usize];
+                let resto = 256 - (((p >> 24) * forca) >> 8) * 256 / 255;
+                let canal = |s: u32| (((((p >> s) & 255) * forca + ((*d >> s) & 255) * resto) >> 8).min(255)) << s;
+                *d = canal(24) | canal(16) | canal(8) | canal(0);
+            }
+        }
+    }
     /// Mistura um ponto por cima do que já existe. `cobre`: 0 a 1.
     pub fn misturar(&mut self, x: i32, y: i32, cor: Rgb, cobre: f32) {
         if x < 0 || y < 0 || x as usize >= self.larg || y as usize >= self.alt {

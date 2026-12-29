@@ -1,17 +1,24 @@
-//! A apresentação gravada, que vem dentro do programa. Aqui só se mede o volume dela, para a bolinha acompanhar.
+//! A apresentação falada: a gravação que vem no programa ou a voz do sistema. Aqui só se mede o volume, para a bolinha acompanhar.
+use std::borrow::Cow;
+
+/// Um WAV inteiro, com cabeçalho.
+pub type Wav = Cow<'static, [u8]>;
+/// Fala uma frase para dentro de um WAV. Sem voz em português no computador, devolve nada.
+pub type Narrar = fn(&str) -> Option<Vec<u8>>;
 
 pub static GRAVADA: &[u8] = include_bytes!("../../recursos/voz.wav");
 const PASSO: f64 = 0.015;
 
 pub struct Voz {
-    pub wav: &'static [u8],
+    /// Sai daqui na hora de tocar.
+    pub wav: Option<Wav>,
     picos: Vec<f32>,
     pub duracao: f64,
 }
 
 impl Voz {
     /// WAV de 16 bits.
-    pub fn nova(wav: &'static [u8]) -> Option<Self> {
+    pub fn nova(wav: Wav) -> Option<Self> {
         let n32 = |p: usize| Some(u32::from_le_bytes(wav.get(p..p + 4)?.try_into().ok()?) as usize);
         let canais = u16::from_le_bytes(wav.get(22..24)?.try_into().ok()?) as usize;
         let taxa = n32(24)?;
@@ -33,7 +40,7 @@ impl Voz {
             picos.pop();
         }
         let duracao = picos.len() as f64 * PASSO;
-        Some(Self { wav, picos, duracao })
+        Some(Self { wav: Some(wav), picos, duracao })
     }
 
     pub fn pico_em(&self, t: f64) -> f32 {
