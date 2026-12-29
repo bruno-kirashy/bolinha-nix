@@ -1,8 +1,5 @@
 # Nix, a bolinha que reage à voz do Claude
 
-> **Em desenvolvimento:** a versão em Rust ainda não foi lançada. Para usar a Nix hoje, baixe a versão em C#, a
-> [1.5.2](../../releases/tag/v1.5.2).
-
 ![Oi, eu sou a Nix: a bolinha que ganha vida quando o Claude fala com você](imagens/capa.png)
 
 Uma bolinha que fica por cima da tela e ganha vida quando o Claude fala com você por voz, no app do Claude para
@@ -17,10 +14,10 @@ As duas têm a mesma aparência e as mesmas funções. Só uma fica aberta de ca
 
 | | Rust | C# |
 |---|---|---|
-| Situação | a principal, onde entram as novidades | continua disponível |
+| Situação | a principal, onde entram as novidades | [continua disponível](../../tree/csharp-dev) |
 | Memória reservada | cerca de 3 MB | cerca de 28 MB |
 | Processador, falando (de um núcleo) | cerca de 4% | cerca de 5% |
-| Marca nas [versões](../../releases) | `rust-v...` | `v1.5.2` e, daqui em diante, `csharp-v...` |
+| Marca nas [versões](../../releases) | `rust-v...` | `csharp-v...` (até a 1.5.2, só `v...`) |
 
 "Verificar atualizações" só procura versões da mesma família: a Nix em Rust nunca baixa a de C#, nem a de outro sistema. A parte
 comum da versão em Rust já está pronta para Linux, mas a Nix **ainda não funciona no Linux**.
@@ -29,7 +26,7 @@ comum da versão em Rust já está pronta para Linux, mas a Nix **ainda não fun
 
 Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador não funciona.
 
-1. Na página de [versões](../../releases), baixe o `Nix.exe` da versão mais nova que começa com `rust-v`.
+1. Baixe o `Nix.exe` na página da [versão mais nova](../../releases/latest).
 2. Crie uma pasta só para ele, por exemplo `Documentos\Nix`, e coloque o arquivo lá. Evite `Arquivos de Programas`: ali o Windows
    não deixa a Nix guardar o lugar e o tamanho dela.
 3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
