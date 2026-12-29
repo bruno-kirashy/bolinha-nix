@@ -1,0 +1,4 @@
+# Ajuda o GitHub a reconhecer a linguagem e a não tratar imagem e som como texto.
+*.rs linguist-language=Rust
+*.rgb binary
+*.wav binary
