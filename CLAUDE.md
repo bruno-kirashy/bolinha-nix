@@ -4,7 +4,7 @@ Bolinha que fica por cima de tudo e reage à voz do app do Claude. Leia este arq
 Os nomes no código são em português. O comportamento veio da versão em C# (1.5.2).
 
 ## Situação
-- **Windows:** tem tudo o que a versão em C# tem. A primeira versão (`rust-v1.0.0`) ainda não foi publicada.
+- **Windows:** tem tudo o que a versão em C# tem.
 - **Linux:** a parte comum, com o Menu e o guia, compila para Linux, mas a parte do sistema ainda não foi feita nem testada. Ajuda é bem-vinda: comece por `src/plataforma/linux/mod.rs`.
 
 ## Regras que não mudam
@@ -90,6 +90,8 @@ grep -a -c -i "$USERNAME" target/release/nix.exe     # tem que dar 0
 O arquivo vai para a versão com o nome `Nix.exe`. Só publicar com o "sim" do dono do projeto.
 
 ## Branches
+- `main`: a versão em Rust publicada. Recebe o que foi aprovado na `rust-windows-dev`.
+- `csharp-dev`: a versão em C#, com o próprio `CLAUDE.md`.
 - `rust-linux-dev`: saiu do ponto em que a parte comum ficou pronta. É onde a versão de Linux deve ser feita.
 - `rust-windows-dev`: o desenvolvimento da versão para Windows. O que mudar em `src/nucleo/` nasce aqui e depois é levado para a outra só com os arquivos comuns, sem misturar o código do Windows:
   `git checkout rust-windows-dev -- src/nucleo src/main.rs build.rs recursos CLAUDE.md AGENTS.md Cargo.toml Cargo.lock`
@@ -105,4 +107,5 @@ Medir por ciclos (`QueryProcessCycleTime`): o tempo de processador comum do Wind
 - As marcas antigas do C# (`v1.0.0` a `v1.5.2`) ficam como estão, para os links não quebrarem.
 - "Verificar atualizações" só enxerga a própria família: a **marca** diz a linguagem (`rust-v`) e o **nome do arquivo** diz o sistema
   (`Nix.exe` no Windows; o Linux terá outro, em `Sistema::arquivo`). Nunca usar `releases/latest`: a mais recente pode ser da outra.
+- O lugar de "mais recente" do GitHub é sempre da Rust, porque o README aponta para `releases/latest`. As de C# são publicadas com `--latest=false`.
 - A Nix em C# até a 1.5.2 ainda usa `releases/latest` e só entende marcas como `v1.5.2`. Quando a do Rust for a mais recente, ela avisa que não conseguiu atualizar; nada estraga, basta baixar à mão uma vez.
