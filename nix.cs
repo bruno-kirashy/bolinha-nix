@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.5.2.0")]
-[assembly: AssemblyFileVersion("1.5.2.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 static class Programa
 {
@@ -762,7 +762,7 @@ unsafe class Janela : Camada
                 {
                     if (erro == null) { depois(v); return; }
                     Ocupada(null);
-                    if (Perguntar("Não consegui atualizar. A sua Nix continua como estava.\n\n" + erro.Message + "\n\nAbrir a página para baixar à mão?")) Process.Start(Atualizador.Versoes + "/latest");
+                    if (Perguntar("Não consegui atualizar. A sua Nix continua como estava.\n\n" + erro.Message + "\n\nAbrir a página para baixar à mão?")) Process.Start(Atualizador.Versoes);
                 });
             }
             catch (InvalidOperationException) { }   // a Nix foi fechada no meio

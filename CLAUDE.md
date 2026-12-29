@@ -1,4 +1,6 @@
-# Nix: mapa do projeto
+# Nix em C#: mapa do projeto
+
+Esta branch (`csharp-dev`) é a da versão em C#. A principal do projeto é a versão em Rust, na `main`; as novidades entram lá primeiro.
 
 Leia este arquivo antes de abrir o código. Ele diz onde está cada coisa, para você ir direto ao trecho certo e gastar menos tokens. O
 `nix.cs` tem mais de 1.300 linhas: procure pelo nome da classe ou do método em vez de ler o arquivo inteiro.
@@ -97,6 +99,7 @@ Antes de publicar, confira também o botão direito na bolinha e no ícone, cada
 
 1. Mude o número nas duas linhas `AssemblyVersion` e `AssemblyFileVersion` do `nix.cs` e compile.
 2. Atualize o `README.md`, e este arquivo se algo mudou de lugar. Os commits são em inglês.
-3. Crie a versão no GitHub com a marca `vX.Y.Z`, igual ao número do código, e o arquivo `Nix.exe` com esse nome exato. O "Verificar
-   atualizações" depende dos dois.
+3. Crie a versão no GitHub a partir desta branch, com a marca `csharp-vX.Y.Z`, igual ao número do código, e o arquivo `Nix.exe` com esse
+   nome exato. O "Verificar atualizações" depende dos dois.
+   Não marque como a mais recente (`gh release create ... --latest=false`): esse lugar é da versão em Rust, e o README dela aponta para lá.
 4. Teste a atualização a partir da versão anterior, numa cópia em outra pasta.

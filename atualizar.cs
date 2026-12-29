@@ -1,5 +1,6 @@
 // "Verificar atualizações": é o único momento em que a Nix usa a internet, e só quando a pessoa clica.
-// Pergunta ao GitHub qual é a última versão, baixa o Nix.exe, confere se chegou inteiro e troca o arquivo.
+// Pergunta ao GitHub quais versões existem, baixa o Nix.exe, confere se chegou inteiro e troca o arquivo.
+// Só enxerga as versões em C#, que têm a marca "csharp-v". As da Nix em Rust ("rust-v") ficam de fora.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -14,7 +15,7 @@ class VersaoNova { public Version Numero; public string Marca, Sha256; }
 
 static class Atualizador
 {
-    public static string Api = "https://api.github.com/repos/bruno-kirashy/bolinha-nix/releases/latest";
+    public static string Api = "https://api.github.com/repos/bruno-kirashy/bolinha-nix/releases?per_page=100";
     public static string Versoes = "https://github.com/bruno-kirashy/bolinha-nix/releases";
 
     static string Antigo { get { return Application.ExecutablePath + ".antigo"; } }
@@ -33,15 +34,23 @@ static class Atualizador
         }
     }
 
-    // Devolve a última versão publicada, mesmo que seja igual à atual.
+    // Devolve a maior versão em C# publicada, ou a própria versão atual se não houver nenhuma.
     public static VersaoNova Procurar()
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         string r; using (var c = new Cliente()) r = c.DownloadString(Api);
-        Match marca = Regex.Match(r, "\"tag_name\":\\s*\"(v(\\d+\\.\\d+\\.\\d+))\"");
-        Match sha = Regex.Match(r, "\"name\":\\s*\"Nix\\.exe\".*?\"digest\":\\s*\"sha256:([0-9a-f]{64})\"", RegexOptions.Singleline);
-        if (!marca.Success || !sha.Success) throw new InvalidDataException("A resposta do GitHub veio diferente do esperado.");
-        return new VersaoNova { Marca = marca.Groups[1].Value, Numero = new Version(marca.Groups[2].Value), Sha256 = sha.Groups[1].Value };
+        if (!Regex.IsMatch(r, "^\\s*\\[.*\\]\\s*$", RegexOptions.Singleline)) throw new InvalidDataException("A resposta do GitHub veio diferente do esperado.");
+        var maior = new VersaoNova { Numero = Atual };
+        // Cada pedaço vai de uma marca até a próxima. Dentro dos textos, as aspas vêm com uma barra antes e não confundem.
+        foreach (string p in Regex.Split(r, "(?=\"tag_name\":)"))
+        {
+            Match marca = Regex.Match(p, "^\"tag_name\":\\s*\"(csharp-v(\\d+\\.\\d+\\.\\d+))\"");
+            Match sha = Regex.Match(p, "\"name\":\\s*\"Nix\\.exe\".*?\"digest\":\\s*\"sha256:([0-9a-f]{64})\"", RegexOptions.Singleline);
+            if (!marca.Success || !sha.Success || Regex.IsMatch(p, "\"(draft|prerelease)\":\\s*true")) continue;
+            var numero = new Version(marca.Groups[2].Value);
+            if (numero > maior.Numero) maior = new VersaoNova { Marca = marca.Groups[1].Value, Numero = numero, Sha256 = sha.Groups[1].Value };
+        }
+        return maior;
     }
 
     // Baixa e troca. O Windows deixa mudar o nome de um programa aberto, então o antigo sai da frente e o novo entra no lugar.

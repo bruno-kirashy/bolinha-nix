@@ -1,4 +1,7 @@
-# Nix, a bolinha que reage à voz do Claude
+# Nix em C#, a bolinha que reage à voz do Claude
+
+> Esta é a versão em **C#**, que continua disponível. A principal agora é a [versão em Rust](https://github.com/bruno-kirashy/bolinha-nix), com a mesma
+> aparência, as mesmas funções e bem menos memória.
 
 ![Oi, eu sou a Nix: a bolinha que ganha vida quando o Claude fala com você](imagens/capa.png)
 
@@ -12,7 +15,7 @@ não transcreve e não envia áudio. Só usa a internet quando você clica em "V
 
 Precisa de Windows 10 ou 11 e do **app do Claude para computador**. No navegador não funciona.
 
-1. Baixe o `Nix.exe` na página de [versões](../../releases/latest).
+1. Na página de [versões](../../releases), baixe o `Nix.exe` da versão mais nova que começa com `csharp-v`.
 2. Crie uma pasta só para ele, por exemplo `Documentos\Nix`, e coloque o arquivo lá. Evite `Arquivos de Programas`: ali o Windows
    não deixa a Nix guardar o lugar e o tamanho dela.
 3. Dê dois cliques. O arquivo não tem assinatura digital, então o Windows pode avisar que não conhece o programa. Se você confia
@@ -27,8 +30,8 @@ isso, você precisa abrir o `Nix.exe` depois de ligar o computador. Se mudar o a
 
 **Desinstalar:** no Menu, desligue "Abrir junto com o Windows". Depois, no botão direito, escolha "Fechar a Nix" e apague a pasta.
 
-**Atualizar:** botão direito, "Menu", "Verificar atualizações" (até a 1.4.0, a opção fica direto no botão direito). Se houver versão nova, ela pergunta, baixa, confere se o arquivo chegou inteiro
-e abre de novo sozinha, com as suas escolhas guardadas. Se a sua versão for a 1.2.0 ou anterior, troque o arquivo à mão desta vez:
+**Atualizar:** botão direito, "Menu", "Verificar atualizações". Se houver versão nova, ela pergunta, baixa, confere se o arquivo chegou inteiro
+e abre de novo sozinha, com as suas escolhas guardadas. Ela só procura versões em C#. Se a sua for a 1.5.2 ou anterior, troque o arquivo à mão desta vez:
 feche a Nix, substitua o `Nix.exe` pelo novo e abra.
 
 ## Usar
