@@ -101,8 +101,21 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
   mexem com ela. Exceção: um vídeo tocado no navegador que fica dentro do app do Claude, durante uma conversa, deve mexer.
 - **Apresentação:** acontece quando você abre o programa e em cada chamada nova. Não acontece quando ela abre junto com o Windows nem
   quando você só desliga e liga o microfone.
-- **Consumo medido** num processador de 12 núcleos: escondida, cerca de 0,1% de um núcleo e de 5 a 14 MB de memória em uso; na tela,
-  cerca de 3% de um núcleo respirando e 6% falando, com uns 50 MB.
+
+### Quanto ela consome
+
+Valores aproximados da versão 1.5.1, com a bolinha no tamanho padrão, num Intel Core i5-10400F (6 núcleos, 12 threads):
+
+| Situação | Processador (de um núcleo) | Memória em uso |
+|---|---|---|
+| Escondida | menos de 1% | 12 a 14 MB depois de uma conversa; até 30 MB logo que abre |
+| Na tela, parada | cerca de 4% | 14 a 18 MB |
+| Na tela, falando | cerca de 6% | 14 a 18 MB |
+| Com o Menu aberto | cerca de 9% | cerca de 30 MB |
+
+Durante a apresentação, a memória sobe para 50 a 65 MB por alguns segundos e depois volta. O Gerenciador de Tarefas mostra números
+menores, porque divide o processador por todas as threads e conta só a memória exclusiva do programa: nesse computador, cerca de 1% ou
+menos de processador e de 5 a 15 MB. Uma bolinha maior gasta mais.
 
 ## Criar o programa a partir do código
 
