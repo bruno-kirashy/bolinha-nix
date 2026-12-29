@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.3.1.0")]
-[assembly: AssemblyFileVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 static class Programa
 {
@@ -78,6 +78,41 @@ static class ComWindows
 
 // ---------------------------------------------------------------- desenho
 
+// As cores que a pessoa pode escolher. O laranja é o da imagem original; as outras repetem o mesmo degradê,
+// do tom claro no alto ao escuro embaixo, trocando só os tons.
+class Cor
+{
+    public string Nome; public Color Escuro, Meio, Claro, Brilho, Destaque;   // Destaque: botões acesos e detalhes do guia
+    public Color Fio = Color.Empty;     // contorno fino, para o branco não sumir no fundo claro
+    public Color Vidro = Color.Empty;   // luz macia de um lado só, como se ela brilhasse ali
+
+    public static readonly Cor[] Todas =
+    {
+        new Cor { Nome = "Laranja", Escuro = Color.FromArgb(255, 60, 8), Claro = Color.FromArgb(255, 180, 28), Brilho = Color.FromArgb(255, 225, 120), Destaque = Color.FromArgb(255, 106, 5) },
+        new Cor { Nome = "Verde", Escuro = Color.FromArgb(0, 132, 72), Meio = Color.FromArgb(18, 184, 84), Claro = Color.FromArgb(150, 236, 84), Brilho = Color.FromArgb(225, 255, 180), Destaque = Color.FromArgb(20, 176, 82) },
+        new Cor { Nome = "Azul", Escuro = Color.FromArgb(18, 62, 236), Meio = Color.FromArgb(20, 124, 255), Claro = Color.FromArgb(70, 212, 255), Brilho = Color.FromArgb(200, 244, 255), Destaque = Color.FromArgb(38, 128, 255) },
+        new Cor { Nome = "Vermelho", Escuro = Color.FromArgb(172, 0, 38), Meio = Color.FromArgb(230, 18, 46), Claro = Color.FromArgb(255, 112, 104), Brilho = Color.FromArgb(255, 208, 198), Destaque = Color.FromArgb(232, 34, 58) },
+        new Cor { Nome = "Roxo", Escuro = Color.FromArgb(84, 22, 204), Meio = Color.FromArgb(136, 58, 246), Claro = Color.FromArgb(216, 146, 255), Brilho = Color.FromArgb(240, 214, 255), Destaque = Color.FromArgb(146, 80, 248) },
+        new Cor { Nome = "Rosa", Escuro = Color.FromArgb(214, 22, 122), Meio = Color.FromArgb(250, 72, 162), Claro = Color.FromArgb(255, 176, 210), Brilho = Color.FromArgb(255, 228, 240), Destaque = Color.FromArgb(246, 78, 160) },
+        new Cor { Nome = "Branco", Escuro = Color.FromArgb(200, 205, 217), Meio = Color.FromArgb(234, 237, 243), Claro = Color.FromArgb(255, 255, 255), Brilho = Color.FromArgb(255, 255, 255), Destaque = Color.FromArgb(234, 236, 242), Fio = Color.FromArgb(150, 155, 170) },
+        new Cor { Nome = "Dark", Escuro = Color.FromArgb(14, 14, 18), Meio = Color.FromArgb(22, 22, 28), Claro = Color.FromArgb(92, 95, 110), Brilho = Color.FromArgb(150, 154, 172), Destaque = Color.FromArgb(112, 114, 128), Vidro = Color.FromArgb(124, 130, 154) },
+        new Cor { Nome = "Dark Orange", Escuro = Color.FromArgb(8, 8, 11), Meio = Color.FromArgb(14, 14, 19), Claro = Color.FromArgb(88, 91, 106), Brilho = Color.FromArgb(150, 154, 172), Destaque = Color.FromArgb(255, 106, 5), Vidro = Color.FromArgb(255, 112, 20) },
+    };
+    public static int Atual;
+    public static Cor Escolhida { get { return Todas[Atual]; } }
+
+    // Desenhos e letras por cima do Destaque: escuros quando ele é claro demais.
+    double Luz { get { return .2126 * Math.Pow(Destaque.R / 255.0, 2.2) + .7152 * Math.Pow(Destaque.G / 255.0, 2.2) + .0722 * Math.Pow(Destaque.B / 255.0, 2.2); } }
+    public Color Tinta { get { return Luz > .6 ? Color.FromArgb(34, 34, 38) : Color.White; } }
+    public Color Letra { get { return Luz > .18 ? Color.FromArgb(26, 14, 6) : Color.White; } }
+
+    // k: 0 no tom escuro, 1 no claro
+    public float Tom(float k, Func<Color, byte> canal)
+    {
+        return (1 - k) * (1 - k) * canal(Escuro) + 2 * k * (1 - k) * canal(Meio) + k * k * canal(Claro);   // curva macia, sem faixa marcada no meio
+    }
+}
+
 unsafe class Bola
 {
     // Medidas do círculo dentro de nix.png
@@ -85,7 +120,8 @@ unsafe class Bola
     const int T = 160;            // lado da amostra de cores
     const float Alcance = 1.3f;   // a amostra vai de -1,3 a +1,3 raios
 
-    readonly float[] cor = new float[T * T * 3];
+    readonly float[] original = new float[T * T * 3], cor = new float[T * T * 3];
+    int pintada = -1;             // a cor que está em "cor"
     double faseCor, faseRespiro, volta;
     float agito;                  // o quanto o "líquido" está mexido; demora a assentar depois da fala
     readonly float[] gota = new float[Gotas * 3];
@@ -118,17 +154,31 @@ unsafe class Bola
                     int sx = (int)((u / Alcance + 1) / 2 * T), sy = (int)((v / Alcance + 1) / 2 * T);
                     byte* q = p + sy * d.Stride + sx * 4;
                     int i = (y * T + x) * 3;
-                    cor[i] = q[0]; cor[i + 1] = q[1]; cor[i + 2] = q[2];
+                    original[i] = q[0]; original[i + 1] = q[1]; original[i + 2] = q[2];
                 }
             peq.UnlockBits(d);
         }
     }
+
+    void Pintar()
+    {
+        pintada = Cor.Atual;
+        if (pintada == 0) { Array.Copy(original, cor, cor.Length); return; }
+        Cor c = Cor.Escolhida;
+        for (int i = 0; i < cor.Length; i += 3)
+        {
+            float k = Math.Max(0, Math.Min(1, (original[i + 1] - VerdeEscuro) / (VerdeClaro - VerdeEscuro)));   // no laranja, quem muda do escuro ao claro é o canal verde
+            cor[i] = c.Tom(k, x => x.B); cor[i + 1] = c.Tom(k, x => x.G); cor[i + 2] = c.Tom(k, x => x.R);
+        }
+    }
+    const float VerdeEscuro = 62, VerdeClaro = 180;
 
     // nivel: 0 (silêncio) a 1 (voz forte). Desenha em BGRA com a transparência já aplicada.
     // O contorno é sempre um círculo perfeito: a voz só aproxima e afasta (zoom). Por dentro, as cores giram e
     // gotas claras e escuras passeiam, como numa luminária de líquido. No silêncio, tudo volta ao degradê da imagem.
     public void Desenhar(uint* saida, int largura, int n, float raio, float nivel, float dt)
     {
+        if (pintada != Cor.Atual) Pintar();
         faseRespiro += dt * 2 * Math.PI / 5.0;               // uma respiração a cada 5 s
         agito += (Math.Min(1, nivel * 1.25f) - agito) * (1 - (float)Math.Exp(-dt / (nivel * 1.25f > agito ? .18f : 1.0f)));
         faseCor += dt * (.5 + 1.6 * agito);
@@ -146,6 +196,9 @@ unsafe class Bola
             gota[i * 3] = .55f * (float)Math.Sin(f); gota[i * 3 + 1] = .60f * (float)Math.Cos(f * .83 + i);
             gota[i * 3 + 2] = (i % 2 == 0 ? -.62f : .55f) * agito;     // puxa para o amarelo ou para o vermelho
         }
+        float luzR = Cor.Escolhida.Brilho.R, luzG = Cor.Escolhida.Brilho.G, luzB = Cor.Escolhida.Brilho.B;
+        Color fio = Cor.Escolhida.Fio; bool temFio = !fio.IsEmpty; float grossura = Math.Max(1.2f, R * .022f);
+        Color vidro = Cor.Escolhida.Vidro; bool temVidro = !vidro.IsEmpty; float dentro = Math.Max(3, R * (.3f + .16f * nivel));   // cresce com a voz
         float luz = .16f * nivel, escala = T / (2 * Alcance);
 
         fixed (float* c = cor, gs = gota)
@@ -157,6 +210,8 @@ unsafe class Bola
                     float px = x - centro;
                     float cobre = R - (float)Math.Sqrt(px * px + py * py) + .5f;   // borda suave
                     if (cobre <= 0) { linha[x] = 0; continue; }
+                    float beira = temFio ? 1 - (cobre - 1) / grossura : 0;
+                    float reflexo = temVidro ? 1 - (cobre - 1) / dentro : 0;
                     if (cobre > 1) cobre = 1;
                     float dx = px / R;
                     float puxa = 0;
@@ -181,7 +236,16 @@ unsafe class Bola
                     float re = a[2] * p00 + a[5] * p10 + b[2] * p01 + b[5] * p11;
                     // Brilho: clareia com a voz, mais no alto à esquerda, onde a luz já está.
                     float l = luz * (1 - .5f * (dx + dy)); if (l < 0) l = 0;
-                    re += (255 - re) * l; gr += (225 - gr) * l; bl += (120 - bl) * l;
+                    re += (luzR - re) * l; gr += (luzG - gr) * l; bl += (luzB - bl) * l;
+                    if (beira > 0) { if (beira > 1) beira = 1; beira *= .7f; re += (fio.R - re) * beira; gr += (fio.G - gr) * beira; bl += (fio.B - bl) * beira; }
+                    if (reflexo > 0)
+                    {
+                        // A luz fica no lado oposto ao brilho e se apaga para dentro, sem virar contorno.
+                        if (reflexo > 1) reflexo = 1;
+                        float lado = (dx + dy) * .7071f; lado = lado > 0 ? lado * lado : 0;
+                        reflexo *= reflexo * reflexo * (.11f + .79f * lado);
+                        re += (vidro.R - re) * reflexo; gr += (vidro.G - gr) * reflexo; bl += (vidro.B - bl) * reflexo;
+                    }
                     uint A = (uint)(cobre * 255 + .5f);
                     linha[x] = A << 24 | (uint)(re * cobre + .5f) << 16 | (uint)(gr * cobre + .5f) << 8 | (uint)(bl * cobre + .5f);
                 }
@@ -313,7 +377,8 @@ unsafe class Sombra : Camada
 unsafe class Gotinha : Camada
 {
     bool naTela;
-    public Gotinha(int lado) { CriarDesenho(lado, lado); new Bola().Desenhar(pontos, lado, lado, lado / 2f - 1, 0, 0); }
+    public Gotinha(int lado) { CriarDesenho(lado, lado); Pintar(); }
+    public void Pintar() { new Bola().Desenhar(pontos, larg, larg, larg / 2f - 1, 0, 0); }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x20; return p; } }   // o clique passa por ela
     public void Por(PointF centro, float opacidade, IntPtr atrasDe)
     {
@@ -475,6 +540,39 @@ static class Icones
     }
 }
 
+// Em algumas versões do Windows 11 (vista na 26300), o menu abre em branco e cada opção só aparece quando o mouse passa por ela.
+// Enquanto houver menu aberto, manda desenhar cada um (e as listas de dentro) sem parar nos primeiros instantes: assim ele já surge com as letras.
+static class MenuVisivel
+{
+    static readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer { Interval = 15 };
+    static readonly Stopwatch tempo = Stopwatch.StartNew();
+    static readonly Dictionary<IntPtr, long> menus = new Dictionary<IntPtr, long>();   // desde quando cada um está aberto
+    static long ultimo;
+
+    static MenuVisivel() { relogio.Tick += delegate { Passo(); }; }
+    public static void Vigiar() { ultimo = tempo.ElapsedMilliseconds; relogio.Start(); }
+
+    static void Passo()
+    {
+        long agora = tempo.ElapsedMilliseconds; var abertos = new List<IntPtr>(); var nome = new StringBuilder(16);
+        EnumThreadWindows(GetCurrentThreadId(), (h, l) => { if (IsWindowVisible(h) && GetClassName(h, nome, 16) > 0 && nome.ToString() == "#32768") abertos.Add(h); return true; }, IntPtr.Zero);
+        foreach (IntPtr h in new List<IntPtr>(menus.Keys)) if (!abertos.Contains(h)) menus.Remove(h);
+        foreach (IntPtr h in abertos)
+        {
+            if (!menus.ContainsKey(h)) menus[h] = agora;
+            if (agora - menus[h] < 600) RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x585);
+        }
+        if (abertos.Count > 0) ultimo = agora; else if (agora - ultimo > 1000) relogio.Stop();
+    }
+
+    delegate bool Janelas(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumThreadWindows(int linha, Janelas f, IntPtr l);
+    [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr area, IntPtr regiao, int como);
+}
+
 unsafe class Janela : Camada
 {
     const float RaioBase = 75;               // bolinha de 150 pontos de largura no tamanho normal
@@ -529,6 +627,9 @@ unsafe class Janela : Camada
         menu.MenuItems.Add(alternar);
         menu.MenuItems.Add(trancar);
         menu.MenuItems.Add(new MenuItem("Voltar ao lugar e tamanho padrão", delegate { EncerrarAbertura(tempo.Elapsed.TotalSeconds); centro = casa = LugarPadrao(); tamanhoAlvo = TamanhoPadrao; Guardar(); }));
+        var cores = new MenuItem("Cor");
+        for (int i = 0; i < Cor.Todas.Length; i++) { int qual = i; cores.MenuItems.Add(new MenuItem(Cor.Todas[i].Nome, delegate { MudarCor(qual); }) { RadioCheck = true }); }
+        menu.MenuItems.Add(cores);
         var comWindows = new MenuItem("Abrir junto com o Windows", delegate { TrocarComWindows(); });
         var falar = new MenuItem("Falar na apresentação (pode dar retorno na caixa de som)", delegate { comVoz = !comVoz; Guardar(); });
         var natural = new MenuItem("Usar a voz natural", delegate { TrocarVoz(); });
@@ -540,9 +641,11 @@ unsafe class Janela : Camada
         {
             alternar.Text = Visivel() ? "Minimizar" : "Mostrar agora";
             trancar.Text = trancada ? "Destrancar" : "Trancar";
+            for (int i = 0; i < Cor.Todas.Length; i++) cores.MenuItems[i].Checked = i == Cor.Atual;
             falar.Checked = comVoz;
             natural.Checked = UsaNatural; natural.Enabled = frase == FrasePadrao;
             comWindows.Checked = ComWindows.Ligado("Nix");
+            MenuVisivel.Vigiar();
         };
         ContextMenu = menu;
         icone.Text = demo ? "Nix (demonstração)" : "Nix"; icone.ContextMenu = menu;
@@ -572,7 +675,7 @@ unsafe class Janela : Camada
     {
         if (guia != null) { guia.Activate(); return; }
         EncerrarAbertura(tempo.Elapsed.TotalSeconds);
-        guia = new Guia(frase,
+        guia = new Guia(frase, MudarCor,
             new Opcao { Nome = "Falar na apresentação", Ligada = () => comVoz, Trocar = () => { comVoz = !comVoz; Guardar(); } },
             frase == FrasePadrao ? new Opcao { Nome = "Voz natural", Ligada = () => vozNatural, Trocar = TrocarVoz } : null,
             new Opcao { Nome = "Abrir junto com o Windows", Ligada = () => comWindowsLigado, Trocar = TrocarComWindows }) { Icon = icone.Icon };
@@ -583,6 +686,16 @@ unsafe class Janela : Camada
         };
         guia.Show(); guia.Activate();
     }
+
+    void MudarCor(int qual)
+    {
+        Cor.Atual = qual; Guardar();   // a bolinha e o guia se pintam sozinhos no próximo quadro
+        foreach (Gotinha g in rastro) g.Pintar();
+        Icon antigo = icone.Icon; icone.Icon = CriarIcone();
+        if (guia != null) guia.Icon = icone.Icon;
+        if (antigo != null) DestroyIcon(antigo.Handle);
+    }
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icone);
 
     bool UsaNatural { get { return vozNatural && frase == FrasePadrao; } }
     void TrocarVoz()
@@ -724,6 +837,7 @@ unsafe class Janela : Camada
             trancada = v[3].Trim() == "1"; tranca = trancada ? 1 : 0; centro = c; 
             // Até a 1.2 eram cinco campos e a voz vinha ligada sem a pessoa escolher: esses ajustes também começam mudos.
             comVoz = v.Length > 5 && v[4].Trim() == "1"; vozNatural = v.Length < 6 || v[5].Trim() != "0";
+            int qual; if (v.Length > 6 && int.TryParse(v[6], out qual) && qual >= 0 && qual < Cor.Todas.Length) Cor.Atual = qual;
             tamanho = tamanhoAlvo = Math.Max(MenorTamanho, Math.Min(MaiorTamanho, t));
         }
         catch (Exception) { }   // primeira vez ou arquivo estragado: fica no lugar e no tamanho padrão
@@ -743,7 +857,7 @@ unsafe class Janela : Camada
 
     void Guardar()
     {
-        try { File.WriteAllText(arquivoAjustes, string.Format(CultureInfo.InvariantCulture, "{0};{1};{2:0.000};{3};{4};{5}", casa.X, casa.Y, tamanhoAlvo, trancada ? 1 : 0, comVoz ? 1 : 0, vozNatural ? 1 : 0)); }
+        try { File.WriteAllText(arquivoAjustes, string.Format(CultureInfo.InvariantCulture, "{0};{1};{2:0.000};{3};{4};{5};{6}", casa.X, casa.Y, tamanhoAlvo, trancada ? 1 : 0, comVoz ? 1 : 0, vozNatural ? 1 : 0, Cor.Atual)); }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -951,11 +1065,11 @@ unsafe class Janela : Camada
             var botao = (Botao)i; bool aceso = sobre == botao || (arrastando && botao == Botao.Mover);
             bool noLimite = (botao == Botao.Menor && tamanhoAlvo <= MenorTamanho) || (botao == Botao.Maior && tamanhoAlvo >= MaiorTamanho);
             if (aceso)
-                using (var luz = new SolidBrush(Color.FromArgb(a, 255, 96, 5)))
+                using (var luz = new SolidBrush(Color.FromArgb(a, Cor.Escolhida.Destaque)))
                     pincel.FillEllipse(luz, q.X + 1, q.Y + 1, q.Width - 2, q.Height - 2);
             GraphicsState antes = pincel.Save();
             pincel.TranslateTransform(q.X + q.Width / 2, q.Y + q.Height / 2); pincel.ScaleTransform(dpi, dpi);
-            using (var lapis = new Pen(Color.FromArgb(noLimite ? a / 3 : a, 255, 255, 255), 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var lapis = new Pen(Color.FromArgb(noLimite ? a / 3 : a, aceso ? Cor.Escolhida.Tinta : Color.White), 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                 Icones.Desenhar(pincel, botao, trancada, lapis);
             pincel.Restore(antes);
         }

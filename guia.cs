@@ -18,7 +18,7 @@ class Opcao
 
 unsafe class Guia : Form
 {
-    class Pagina { public string Titulo, Texto, Nota; public Opcao[] Opcoes; }
+    class Pagina { public string Titulo, Texto, Nota; public Opcao[] Opcoes; public bool Cores; }
 
     // O que a bolinha está fazendo numa página
     struct Cena
@@ -37,7 +37,8 @@ unsafe class Guia : Form
     }
 
     const float Larg = 720, Alt = 500, BolaY = 150, RaioBola = 60;
-    static readonly Color Fundo = Color.FromArgb(22, 22, 24), Claro = Color.FromArgb(245, 245, 247), Apagado = Color.FromArgb(174, 174, 182), Laranja = Color.FromArgb(255, 106, 5);
+    static readonly Color Fundo = Color.FromArgb(22, 22, 24), Claro = Color.FromArgb(245, 245, 247), Apagado = Color.FromArgb(174, 174, 182);
+    static Color Destaque { get { return Cor.Escolhida.Destaque; } }   // acompanha a cor da bolinha
 
     readonly List<Pagina> paginas = new List<Pagina>();
     readonly string frase; readonly Bola bola = new Bola(); readonly Suave suave = new Suave();
@@ -47,9 +48,11 @@ unsafe class Guia : Form
     Bitmap folha; Font fTitulo, fTexto, fMenor, fLegenda, fNota;
     Point mouse = new Point(-1, -1), pega; bool arrastando;
 
-    public Guia(string frase, Opcao falar, Opcao natural, Opcao comWindows)
+    readonly Action<int> mudarCor;
+
+    public Guia(string frase, Action<int> mudarCor, Opcao falar, Opcao natural, Opcao comWindows)
     {
-        this.frase = frase;
+        this.frase = frase; this.mudarCor = mudarCor;
         Text = "Nix: como usar"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None; BackColor = Fundo; TopMost = true; KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -58,6 +61,8 @@ unsafe class Guia : Form
         Por("Só nas conversas", "Apareço quando a chamada começa e sumo quando ela termina. No resto do tempo, espero no ícone perto do relógio.");
         Por("Passe o mouse em mim", "Aparecem os botões: cadeado, diminuir, aumentar, mudar de lugar e minimizar. Para ver mais opções, clique com o botão direito.");
         Por("Do seu tamanho, no seu lugar", "Me arraste para onde quiser e use a rodinha do mouse para mudar o tamanho. Eu guardo a sua escolha.");
+        Por("Da cor que você quiser", "Escolha uma cor. Para trocar depois, use o botão direito.");
+        paginas[paginas.Count - 1].Cores = true;
         Por("Trave com o cadeado", "Assim eu não saio do lugar nem mudo de tamanho sem querer. Continuo reagindo à voz do mesmo jeito.");
         Por("Com voz ou sem voz", "Eu me apresento no começo de cada chamada, só com o texto. Se quiser me ouvir, ligue a voz. Dá para mudar no botão direito.", falar, natural);
         paginas[paginas.Count - 1].Nota = "A voz pode dar retorno na caixa de som: o microfone ouve, e o Claude acha que é você. Com fone, não.";
@@ -98,6 +103,13 @@ unsafe class Guia : Form
         for (int i = 0; i < o.Length; i++) if (Chave(i, o.Length).Contains(m)) return o[i];
         return null;
     }
+    // Bolinhas de cor, lado a lado, com o nome embaixo
+    static RectangleF Amostra(int i) { return new RectangleF(Larg / 2 + (i - (Cor.Todas.Length - 1) / 2f) * 68 - 32, 378, 64, 60); }
+    int CorEm(PointF m)
+    {
+        if (paginas[atual].Cores) for (int i = 0; i < Cor.Todas.Length; i++) if (Amostra(i).Contains(m)) return i;
+        return -1;
+    }
     static readonly RectangleF Pular = new RectangleF(Larg - 84, 14, 68, 30), Comecar = new RectangleF(Larg / 2 - 75, 396, 150, 42);
     bool Ultima { get { return atual == paginas.Count - 1; } }
 
@@ -116,9 +128,9 @@ unsafe class Guia : Form
                 c.Alfa = s; c.Escala = .7f + .3f * s; c.Pico = v > .6 && v < 3.4 ? Janela.FalaSimulada(v) : 0; break;
             case 2: c.Barra = 1; c.Aceso = (int)(t / .9) % 5; break;
             case 3: c.X = 120 * (float)Math.Sin(t * 1.1); c.Escala = 1 + .3f * (float)Math.Sin(t * .75); break;
-            case 4: double u = t % 4.6; c.Barra = 1; c.Tranca = Macio((u - 1.2) / .4) * (1 - Macio((u - 4.1) / .4)); c.Pico = fala * .8f; c.Aceso = u > .8 && u < 1.3 ? 0 : -1; break;
-            case 5: c.Legenda = 1; c.Pico = paginas[5].Opcoes[0].Ligada() ? fala : 0; break;
-            case 6: c.Escala = .9f; break;
+            case 5: double u = t % 4.6; c.Barra = 1; c.Tranca = Macio((u - 1.2) / .4) * (1 - Macio((u - 4.1) / .4)); c.Pico = fala * .8f; c.Aceso = u > .8 && u < 1.3 ? 0 : -1; break;
+            case 6: c.Legenda = 1; c.Pico = paginas[6].Opcoes[0].Ligada() ? fala : 0; break;
+            case 7: c.Escala = .9f; break;
             default: c.Pico = fala; break;
         }
         return c;
@@ -179,6 +191,7 @@ unsafe class Guia : Form
                     g.DrawString(paginas[i].Texto, fTexto, b, Px(new RectangleF(x - 245, 335, 490, 70)), meio);
                 int quantas = paginas[i].Opcoes.Length;
                 for (int k = 0; k < quantas; k++) { RectangleF c = Chave(k, quantas); DesenharChave(g, paginas[i].Opcoes[k], x - Larg / 2 + c.X + c.Width / 2, a); }
+                if (paginas[i].Cores) for (int k = 0; k < Cor.Todas.Length; k++) DesenharAmostra(g, k, x - Larg / 2, a);
                 if (paginas[i].Nota != null) Centro(g, paginas[i].Nota, fNota, Color.FromArgb((int)(255 * a), 142, 142, 150), new RectangleF(x - 300, 430, 600, 20));
                 if (i == paginas.Count - 1) DesenharComecar(g, x, a);
             }
@@ -189,7 +202,7 @@ unsafe class Guia : Form
         {
             RectangleF r = Ponto(i); float perto = 1 - Math.Min(1, Math.Abs(i - posicao)), raio = 3.5f + 1.5f * perto;
             bool sobre = r.Contains(Mouse());
-            using (var b = new SolidBrush(Mistura(Color.FromArgb(sobre ? 130 : 78, sobre ? 130 : 78, sobre ? 138 : 84), Laranja, perto)))
+            using (var b = new SolidBrush(Mistura(Color.FromArgb(sobre ? 130 : 78, sobre ? 130 : 78, sobre ? 138 : 84), Destaque, perto)))
                 g.FillEllipse(b, r.X + r.Width / 2 - raio, r.Y + r.Height / 2 - raio, raio * 2, raio * 2);
         }
         if (atual > 0) DesenharSeta(g, -1);
@@ -228,16 +241,33 @@ unsafe class Guia : Form
         float w = g.MeasureString(o.Nome, fMenor).Width / dpi, x = centro - (w + 12 + 42) / 2, y = Chave(0, 1).Y + 8, k = Math.Max(0, o.Posicao);
         using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Claro))) g.DrawString(o.Nome, fMenor, b, Px(new RectangleF(x, y + 2, w + 8, 24)));
         var c = new RectangleF(x + w + 12, y, 42, 24);
-        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.FromArgb(72, 72, 78), Laranja, k)))) using (var f = Icones.Arredondado(Px(c), 12 * dpi)) g.FillPath(b, f);
-        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Color.White))) g.FillEllipse(b, Px(new RectangleF(c.X + 3 + 18 * k, c.Y + 3, 18, 18)));
+        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.FromArgb(72, 72, 78), Destaque, k)))) using (var f = Icones.Arredondado(Px(c), 12 * dpi)) g.FillPath(b, f);
+        using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), Mistura(Color.White, Cor.Escolhida.Tinta, k)))) g.FillEllipse(b, Px(new RectangleF(c.X + 3 + 18 * k, c.Y + 3, 18, 18)));
+    }
+
+    void DesenharAmostra(Graphics g, int i, float desvio, float a)
+    {
+        RectangleF r = Amostra(i); Cor c = Cor.Todas[i]; bool sobre = r.Contains(Mouse()), escolhida = i == Cor.Atual;
+        float raio = sobre ? 15.5f : 14, x = r.X + r.Width / 2 + desvio, y = r.Y + 20; int alfa = (int)(255 * a);
+        RectangleF bola = Px(new RectangleF(x - raio, y - raio, raio * 2, raio * 2));
+        using (var b = new LinearGradientBrush(RectangleF.Inflate(bola, 1, 1), Color.FromArgb(alfa, c.Claro), Color.FromArgb(alfa, c.Escuro), 55f)) g.FillEllipse(b, bola);
+        if (!c.Fio.IsEmpty) using (var p = new Pen(Color.FromArgb(alfa, c.Fio), dpi)) g.DrawEllipse(p, bola);
+        if (!c.Vidro.IsEmpty)
+            using (var luz = new LinearGradientBrush(RectangleF.Inflate(bola, 2, 2), Color.FromArgb(0, c.Vidro), Color.FromArgb(alfa, c.Vidro), 45f))
+            {
+                luz.Blend = new Blend { Positions = new[] { 0, .45f, .8f, 1 }, Factors = new[] { 0, .15f, 1, 1 } };
+                using (var p = new Pen(luz, 2.4f * dpi)) g.DrawEllipse(p, RectangleF.Inflate(bola, -1.2f * dpi, -1.2f * dpi));
+            }
+        if (escolhida) using (var p = new Pen(Color.FromArgb(alfa, Claro), 2 * dpi)) g.DrawEllipse(p, Px(new RectangleF(x - 19, y - 19, 38, 38)));
+        Centro(g, c.Nome, fNota, Color.FromArgb(alfa, escolhida || sobre ? Claro : Apagado), new RectangleF(x - 42, r.Y + 42, 84, 18));
     }
 
     void DesenharComecar(Graphics g, float centro, float a)
     {
         var r = new RectangleF(centro - Comecar.Width / 2, Comecar.Y, Comecar.Width, Comecar.Height);
-        Color cor = r.Contains(Mouse()) ? Color.FromArgb(255, 128, 40) : Laranja;
+        Color cor = r.Contains(Mouse()) ? Mistura(Destaque, Color.White, .16f) : Destaque;
         using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), cor))) using (var f = Icones.Arredondado(Px(r), r.Height / 2 * dpi)) g.FillPath(b, f);
-        Centro(g, "Começar", fLegenda, Color.FromArgb((int)(255 * a), 26, 14, 6), r);
+        Centro(g, "Começar", fLegenda, Color.FromArgb((int)(255 * a), Cor.Escolhida.Letra), r);
     }
 
     // Os mesmos botões que aparecem embaixo da bolinha de verdade
@@ -250,9 +280,9 @@ unsafe class Guia : Form
         {
             int ai = i == 0 ? a : (int)(a * Math.Max(0, 1 - cena.Tranca * 2.5f)); if (ai == 0) continue;
             float x = i == 0 ? b.X + 4 : Larg / 2 - inteiro / 2 + 4 + i * L, y = b.Y + 2;
-            if (cena.Aceso == i) using (var f = new SolidBrush(Color.FromArgb(ai, Laranja))) g.FillEllipse(f, x + 1, y + 1, L - 2, L - 2);
+            if (cena.Aceso == i) using (var f = new SolidBrush(Color.FromArgb(ai, Destaque))) g.FillEllipse(f, x + 1, y + 1, L - 2, L - 2);
             GraphicsState antes = g.Save(); g.TranslateTransform(x + L / 2, y + L / 2);
-            using (var p = new Pen(Color.FromArgb(ai, Color.White), 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) Icones.Desenhar(g, (Botao)i, cena.Tranca > .5f, p);
+            using (var p = new Pen(Color.FromArgb(ai, cena.Aceso == i ? Cor.Escolhida.Tinta : Color.White), 1.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) Icones.Desenhar(g, (Botao)i, cena.Tranca > .5f, p);
             g.Restore(antes);
         }
     }
@@ -262,7 +292,7 @@ unsafe class Guia : Form
     bool Clicavel(PointF m)
     {
         if ((atual > 0 && Seta(-1).Contains(m)) || (!Ultima && (Seta(1).Contains(m) || Pular.Contains(m)))) return true;
-        if ((Ultima && Comecar.Contains(m)) || OpcaoEm(m) != null) return true;
+        if ((Ultima && Comecar.Contains(m)) || OpcaoEm(m) != null || CorEm(m) >= 0) return true;
         for (int i = 0; i < paginas.Count; i++) if (Ponto(i).Contains(m)) return true;
         return false;
     }
@@ -276,6 +306,7 @@ unsafe class Guia : Form
         else if (!Ultima && Pular.Contains(m)) Close();
         else if (Ultima && Comecar.Contains(m)) Close();
         else if (OpcaoEm(m) != null) OpcaoEm(m).Trocar();
+        else if (CorEm(m) >= 0) mudarCor(CorEm(m));
         else
         {
             for (int i = 0; i < paginas.Count; i++) if (Ponto(i).Contains(m)) { Ir(i); return; }
@@ -298,6 +329,7 @@ unsafe class Guia : Form
         if (k == Keys.Right || k == Keys.PageDown) Ir(atual + 1);
         else if (k == Keys.Left || k == Keys.PageUp) Ir(atual - 1);
         else if (k == Keys.Space && paginas[atual].Opcoes.Length > 0) paginas[atual].Opcoes[0].Trocar();
+        else if (k == Keys.Space && paginas[atual].Cores) mudarCor((Cor.Atual + 1) % Cor.Todas.Length);
         else if (k == Keys.Enter) { if (Ultima) Close(); else Ir(atual + 1); }
         else if (k == Keys.Escape) Close();
         else return base.ProcessCmdKey(ref msg, k);

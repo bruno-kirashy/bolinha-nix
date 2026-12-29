@@ -2,7 +2,7 @@
 
 ![Oi, eu sou a Nix: a bolinha que ganha vida quando o Claude fala com você](imagens/capa.png)
 
-Uma bolinha laranja que fica por cima da tela e ganha vida quando o Claude fala com você por voz, no app do Claude para
+Uma bolinha que fica por cima da tela e ganha vida quando o Claude fala com você por voz, no app do Claude para
 Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido de uma luminária e, no silêncio, ela só respira.
 
 **Não gasta tokens.** O programa não usa IA. Ele só lê o medidor de volume que o Windows já mantém para o app do Claude: não grava,
@@ -50,12 +50,16 @@ aparecer e se apresentar de novo. Um clique durante a entrada pula a apresentaç
 
 No mesmo menu:
 
+- **Cor:** laranja, verde, azul, vermelho, roxo, rosa, branco, Dark ou Dark Orange. Vale para a bolinha, a entrada, o guia, os
+  botões e o ícone perto do relógio. Só o ícone do arquivo `Nix.exe` continua laranja.
 - **Falar na apresentação:** vem desligado, e aí aparece só o texto. A voz pode dar retorno na caixa de som: o microfone ouve a
   apresentação e o Claude acha que foi você quem falou. Com fone de ouvido, isso não deve acontecer.
 - **Usar a voz natural:** fala com a gravação que vem no programa. Desligada, fala a voz em português do Windows.
 - **Voltar ao lugar e tamanho padrão:** no alto da tela, no centro.
 - **Como usar a Nix:** abre de novo o guia da primeira vez.
 - **Verificar atualizações:** procura uma versão nova nesta página do GitHub.
+
+![As nove cores: laranja, verde, azul, vermelho, roxo, rosa, branco, Dark e Dark Orange](imagens/cores.png)
 
 ## Trocar o nome
 
