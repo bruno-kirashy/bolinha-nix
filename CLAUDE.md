@@ -97,8 +97,7 @@ O arquivo vai para a versão com o nome `Nix.exe`. Só publicar com o "sim" do d
   `git checkout rust-windows-dev -- src/nucleo src/main.rs build.rs recursos CLAUDE.md AGENTS.md Cargo.toml Cargo.lock`
 
 ## Consumo medido
-Lado a lado com o C# 1.5.2, com a fala simulada, num i5-10400F (29/12/2026): processador 3,7% de um núcleo contra 5,0%; memória reservada 2,4 MB contra 27,5 MB.
-Com o Menu aberto e a bolinha falando: 5,4% de um núcleo, 10 MB reservados e 34 MB em uso. Minimizada: 0,35% e 3 MB reservados.
+A tabela completa, C# 1.6.0 contra Rust 1.0.0 (29/12/2026), está no `README.md`, em "Duas versões". Mudou o consumo? Atualize a tabela e `imagens/comparativo.png`.
 Medir por ciclos (`QueryProcessCycleTime`): o tempo de processador comum do Windows erra muito em programas que trabalham em pedacinhos, como este.
 `cargo test --release custo -- --ignored --nocapture` mostra o custo de desenhar um quadro.
 

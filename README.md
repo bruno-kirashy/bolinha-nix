@@ -8,19 +8,41 @@ Windows. Ela cresce num zoom suave, as cores se mexem por dentro como o líquido
 **Não gasta tokens.** O programa não usa IA. Ele só lê o medidor de volume que o Windows já mantém para o app do Claude: não grava,
 não transcreve e não envia áudio. Só usa a internet quando você clica em "Verificar atualizações".
 
-## Duas versões
+## Duas versões: qual escolher?
+
+![Rust e C# lado a lado: a Rust reserva 3 MB de memória contra 28 MB, usa 3,9% de um núcleo contra 5,1% e abre em 50 ms contra 130 ms](imagens/comparativo.png)
 
 As duas têm a mesma aparência e as mesmas funções. Só uma fica aberta de cada vez.
 
-| | Rust | C# |
-|---|---|---|
-| Situação | a principal, onde entram as novidades | [continua disponível](../../tree/csharp-dev) |
-| Memória reservada | cerca de 3 MB | cerca de 28 MB |
-| Processador, falando (de um núcleo) | cerca de 4% | cerca de 5% |
-| Marca nas [versões](../../releases) | `rust-v...` | `csharp-v...` (até a 1.5.2, só `v...`) |
+- **Quer mais desempenho e menos consumo de memória? Priorize a Rust.** É a principal, a que recebe as novidades primeiro.
+  [Baixar a versão em Rust](../../releases/latest).
+- **Prefere C#, para usar ou mexer no código?** Ela [continua disponível](../../tree/csharp-dev) e também é leve: no dia a dia, a diferença de
+  processador quase não se nota. [Baixar a versão em C#](../../releases/tag/csharp-v1.6.0).
 
-"Verificar atualizações" só procura versões da mesma família: a Nix em Rust nunca baixa a de C#, nem a de outro sistema. A parte
-comum da versão em Rust já está pronta para Linux, mas a Nix **ainda não funciona no Linux**.
+| | C# 1.6.0 | Rust 1.0.0 | Diferença da Rust |
+|---|---|---|---|
+| Memória reservada, falando | 28 MB | cerca de 3 MB | **quase 90% menos** |
+| Memória reservada, com o Menu aberto | 32 MB | 7 a 10 MB | **cerca de 70% menos** |
+| Maior uso de memória, falando | 52 MB | 17 MB | **68% menos** |
+| Processador, falando | 5,1% | 3,9% | **25% menos** |
+| Processador, falando com o Menu aberto | 8,5% | 5,8% | **31% menos** |
+| Processador, minimizada | 0,5% | 0,4% | **25% menos** |
+| Tempo para abrir | cerca de 130 ms | cerca de 50 ms | **quase 3 vezes mais rápida** |
+| Tamanho do arquivo | 0,7 MB | 1,3 MB | a C# é menor |
+
+<details>
+<summary>Como foi medido</summary>
+
+Valores aproximados, com fala simulada e a bolinha no tamanho padrão, num Intel Core i5-10400F (6 núcleos, 12 threads). O processador é a
+porcentagem de um núcleo só: o Gerenciador de Tarefas mostra números menores, porque divide por todas as threads. Uma bolinha maior gasta mais.
+Com o Menu aberto, a Rust pode ocupar por um tempo mais memória do que a C# (17 a 34 MB contra cerca de 10 MB), mesmo reservando menos.
+
+</details>
+
+**Atualizações:** cada uma só procura versões da própria família. Nas [versões](../../releases), a marca da Rust começa com `rust-v` e a da C#, com
+`csharp-v` (até a 1.5.2, só `v`).
+
+**Linux:** a parte comum da versão em Rust já está pronta, mas a Nix **ainda não funciona no Linux**.
 
 ## Instalar
 
@@ -120,15 +142,7 @@ Estas são sugestões de passos. Vale sempre o que a pessoa pedir.
 
 ### Quanto ela consome
 
-Valores aproximados, com a bolinha no tamanho padrão, num Intel Core i5-10400F (6 núcleos, 12 threads):
-
-| Situação | Processador (de um núcleo) | Memória reservada |
-|---|---|---|
-| Minimizada | menos de 1% | cerca de 3 MB |
-| Na tela, falando | cerca de 4% | cerca de 3 MB |
-| Falando, com o Menu aberto | cerca de 5% | cerca de 10 MB |
-
-O Gerenciador de Tarefas mostra números menores de processador, porque divide por todas as threads. Uma bolinha maior gasta mais.
+Veja a comparação em [Duas versões: qual escolher?](#duas-versões-qual-escolher)
 
 ## Criar o programa a partir do código
 
