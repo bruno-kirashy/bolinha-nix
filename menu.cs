@@ -66,7 +66,8 @@ unsafe class Painel : Telinha
     void Quadro()
     {
         double agora = tempo.Elapsed.TotalSeconds; float dt = (float)Math.Min(.1, agora - ultimo); ultimo = agora;
-        foreach (Linha l in linhas) if (l.Chave != null) l.Chave.Andar(dt);
+        bool andando = false;
+        foreach (Linha l in linhas) if (l.Chave != null) { l.Chave.Andar(dt); andando |= Math.Abs(l.Chave.Posicao - (l.Chave.Ligada() ? 1 : 0)) > .01f; }
         int vista = CorEm(Mouse()); bola.CorFixa = vista;
         if (vista >= 0) falaAte = agora + .3;   // ao mostrar uma cor, a bolinha se mexe como numa fala
         suave.Passo(agora < falaAte ? Janela.FalaSimulada(agora) : 0, dt);
@@ -74,6 +75,9 @@ unsafe class Painel : Telinha
         bola.Desenhar((uint*)d.Scan0, folha.Width, folha.Width, RaioBola * dpi, suave.Nivel * .7f, dt);
         folha.UnlockBits(d);
         Invalidate();
+        // Parado, ele só respira: metade dos quadros basta.
+        int passo = andando || agora < falaAte || suave.Nivel > .01f || bola.Mexendo ? 15 : 33;
+        if (relogio.Interval != passo) relogio.Interval = passo;
     }
 
     // ---- desenho

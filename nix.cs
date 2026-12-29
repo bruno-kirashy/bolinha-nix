@@ -21,8 +21,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Nix")]
 [assembly: AssemblyProduct("Nix")]
 [assembly: AssemblyDescription("Bolinha que reage à voz do app do Claude")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyFileVersion("1.5.1.0")]
 
 static class Programa
 {
@@ -121,7 +121,8 @@ unsafe class Bola
     const int T = 160;            // lado da amostra de cores
     const float Alcance = 1.3f;   // a amostra vai de -1,3 a +1,3 raios
 
-    readonly float[] original = new float[T * T * 3], cor = new float[T * T * 3];
+    static readonly float[] original = LerImagem();   // lida uma vez só e usada por todas as bolinhas
+    readonly float[] cor = new float[T * T * 3];
     int pintada = -1;             // a cor que está em "cor"
     public int CorFixa = -1;      // o Menu mostra outra cor sem escolher; -1 usa a escolhida
     int Qual { get { return CorFixa >= 0 ? CorFixa : Cor.Atual; } }
@@ -133,8 +134,9 @@ unsafe class Bola
     public float RaioAtual;
     public bool Mexendo { get { return agito > .02f || Math.Abs(volta) > .02; } }
 
-    public Bola()
+    static float[] LerImagem()
     {
+        var original = new float[T * T * 3];
         using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("nix.png"))
         using (var img = new Bitmap(s))
         using (var peq = new Bitmap(T, T, PixelFormat.Format32bppRgb))
@@ -161,6 +163,7 @@ unsafe class Bola
                 }
             peq.UnlockBits(d);
         }
+        return original;
     }
 
     void Pintar()
