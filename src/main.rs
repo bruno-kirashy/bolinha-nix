@@ -1,0 +1,25 @@
+//! Nix: a bolinha que reage à voz da assistente no app do Claude.
+//! Só lê o medidor de volume que o sistema mantém para cada programa. Não captura, não grava e não envia áudio. Não usa IA.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod nucleo;
+mod plataforma;
+
+use nucleo::app::Opcoes;
+
+// --escondida        abre só no ícone perto do relógio (é assim que ela abre junto com o Windows)
+// --demo             mostra a bolinha com uma fala simulada, sem precisar de conversa
+// --registro <arq>   anota só números (volume e estado) para conferir a reação
+fn main() {
+    let mut op = Opcoes::default();
+    let mut args = std::env::args_os().skip(1);
+    while let Some(a) = args.next() {
+        match a.to_str() {
+            Some("--demo") => op.demo = true,
+            Some("--escondida") => op.escondida = true,
+            Some("--registro") => op.registro = args.next().map(Into::into),
+            _ => {}
+        }
+    }
+    plataforma::rodar(op);
+}
